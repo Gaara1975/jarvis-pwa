@@ -98,6 +98,31 @@
   function renderMemory(items) {
     const root = $("memoryList");
     root.replaceChildren();
+    const composer = element("section", "memory-compose");
+    const noteInput = document.createElement("textarea");
+    noteInput.maxLength = 4000;
+    noteInput.rows = 3;
+    noteInput.placeholder = "Write a note to save to Jarvis memory…";
+    noteInput.setAttribute("aria-label", "New memory note");
+    const save = element("button", "btn-yes", "Save note");
+    save.type = "button";
+    save.addEventListener("click", async () => {
+      const text = noteInput.value.trim();
+      if (!text) { noteInput.focus(); return; }
+      if (!window.confirm("Save this note to your Jarvis memory?")) return;
+      save.disabled = true;
+      try {
+        await request("/jarvis/log", { method: "POST", body: { text } });
+        noteInput.value = "";
+        await loadBrief();
+        $("connStatus").textContent = "Memory note saved.";
+      } catch (error) {
+        $("connStatus").textContent = error.message;
+        save.disabled = false;
+      }
+    });
+    composer.append(element("h3", "", "ADD A MEMORY"), noteInput, save);
+    root.append(composer);
     if (!Array.isArray(items) || !items.length) {
       message("memoryList", "No memory entries are available from the API yet.");
       return;
