@@ -1,50 +1,32 @@
-# Jarvis PWA (iPhone-first)
+# Jarvis PWA
 
-Installable mobile web UI for Jarvis. Visual language from the original orb HUD (cyan, Orbitron/Outfit).
+iPhone-first installable web client for the remote Jarvis API. Dark orb HUD, cyan accents, Orbitron/Outfit typography.
 
-## v1 API contract only
+## API v1
+- GET `/jarvis` — briefing, memory and pending approvals
+- POST `/jarvis/log` — `{ "text": "..." }`
+- POST `/jarvis/approvals/{uuid}` — `{ "approve": true|false }`
 
-The UI talks to Claude’s hosted API. Supported routes:
+Every protected request includes `X-Jarvis-Token`. The API base URL and token are stored in this browser's localStorage only. Never commit credentials.
 
-| Method | Path | Purpose |
-|--------|------|---------|
-| `GET` | `/jarvis` | Morning briefing JSON |
-| `POST` | `/jarvis/log` | `{ "text": "..." }` → `{ "ok": true }` |
-| `POST` | `/jarvis/approvals/{uuid}` | `{ "approve": true\|false }` |
+## Setup
+1. Host this folder as a static site over HTTPS.
+2. Open Settings and enter the API base URL and the same token configured as `JARVIS_TOKEN` on the API.
+3. Save connection. The app will request `GET /jarvis`.
+4. On iPhone, open in Safari → Share → Add to Home Screen.
 
-Auth header on every protected request: **`X-Jarvis-Token`**.
-
-There is **no** `/api/chat`, `/api/state`, or `/api/brief` in v1. Chat is disabled in the UI.
-
-## Configure
-
-1. Open **Settings** in the app.
-2. Set **API base URL** (e.g. `https://jarvis-api.onrender.com` — no trailing slash required).
-3. Set **X-Jarvis-Token** (same value as Render `JARVIS_TOKEN`).
-4. Save. Token and base stay in `localStorage` only — never in the repo.
+## v1 behavior
+- Home displays only fields returned by `GET /jarvis`.
+- Memory displays only the API's `memory[]` entries. A note can be added only by a deliberate user action via `POST /jarvis/log` (no automatic writes).
+- Approvals come only from `approvals[]`; approve/reject submits the exact boolean to the UUID route. The API records the decision only; it does not execute an external action.
+- Chat, Gmail OAuth, weather, editing and unsupported routes are not implemented.
+- The service worker caches only the static shell, never API requests or credentials.
 
 ## Local preview
-
-```bash
+```sh
 python3 -m http.server 8765
-# open http://127.0.0.1:8765
 ```
+Open `http://127.0.0.1:8765`. For real API use, configure HTTPS and correct API CORS origin.
 
-Add to Home Screen from iPhone Safari for standalone mode.
-
-## Files
-
-- `index.html` — full PWA UI (Home briefing, Memory, Approvals, Settings)
-- `manifest.json` — install metadata
-- `sw.js` — offline shell only (does not cache API responses or tokens)
-- `icon-192.png` / `icon-512.png` — Home Screen icons
-
-## Cold starts
-
-Render free tier sleeps after ~15 minutes idle. The UI shows a loading/retry state; wait ~60s and refresh if the first request times out.
-
-## Safety
-
-- No secrets in this repository
-- Approvals are record-only in v1 (no external side effects)
-- Reject sends `{ "approve": false }`
+## Troubleshooting
+A free API host may sleep. If the first request times out, wait about a minute and tap Refresh. A 401 means the token is wrong; network/CORS errors require checking the API URL and server CORS allow-list.
