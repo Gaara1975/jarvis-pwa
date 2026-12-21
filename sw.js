@@ -1,39 +1,41 @@
-const CACHE = 'jarvis-shell-v3';
-const ASSETS = ['./', './index.html', './app.css', './app.js', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = "jarvis-shell-v4";
+const ASSETS = ["./", "./index.html", "./app.css", "./app.js", "./manifest.json", "./icon.svg"];
 
-self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(CACHE)
-      .then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' }))))
-      .then(() => self.skipWaiting())
-      .catch(() => self.skipWaiting())
-  );
+self.addEventListener("install", event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      await cache.addAll(ASSETS.map(path => new Request(new URL(path, self.registration.scope), { cache: "reload" })));
+      await self.skipWaiting();
+    } catch (error) {
+      await caches.delete(CACHE);
+      console.error("Jarvis offline shell install failed:", error);
+      throw error;
+    }
+  })());
 });
-
-self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith("jarvis-shell-") && key !== CACHE).map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
-
-self.addEventListener('fetch', e => {
-  const url = new URL(e.request.url);
-  // Never cache API or cross-origin
-  if (url.origin !== self.location.origin || e.request.method !== 'GET') return;
-  if (url.pathname.startsWith('/jarvis') || url.pathname.startsWith('/api')) return;
-
-  e.respondWith(
-    caches.match(e.request).then(cached => {
-      const network = fetch(e.request).then(res => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(e.request, copy));
-        }
-        return res;
-      }).catch(() => cached);
-      return cached || network;
-    })
-  );
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (url.pathname.includes("/jarvis") || url.pathname.includes("/api/")) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(request);
+    try {
+      const response = await fetch(request);
+      if (response.ok && response.type === "basic") await cache.put(request, response.clone());
+      return response;
+    } catch (error) {
+      if (cached) return cached;
+      throw error;
+    }
+  })());
 });
