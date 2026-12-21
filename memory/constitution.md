@@ -1,0 +1,1 @@
+See original source archive for full constitution content.
