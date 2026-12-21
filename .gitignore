@@ -1,0 +1,10 @@
+.env
+.env.*
+*.pem
+__pycache__/
+.venv/
+venv/
+*.pyc
+.DS_Store
+notes/brief.md
+memory/log.md
