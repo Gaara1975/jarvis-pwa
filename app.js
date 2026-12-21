@@ -124,7 +124,7 @@
     composer.append(element("h3", "", "ADD A MEMORY"), noteInput, save);
     root.append(composer);
     if (!Array.isArray(items) || !items.length) {
-      message("memoryList", "No memory entries are available from the API yet.");
+      root.append(element("div", "empty", "No memory entries are available from the API yet."));
       return;
     }
     items.forEach(item => {
