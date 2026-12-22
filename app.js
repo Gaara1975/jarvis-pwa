@@ -1,10 +1,9 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { brief: null, busy: new Set() };
+  const state = { brief: null, busy: new Set(), items: null, proposal: null };
   const API_KEY = "jarvis.apiBase";
   const TOKEN_KEY = "jarvis.token";
-
   const AREAS = ["study", "football", "relationships", "finance", "shopping", "meals"];
   const ASCII_FRAMES = ["·", "··", "···", "····", "···", "··", "·", " "];
 
@@ -98,34 +97,55 @@
     }, 120);
   }
 
-  function renderAreas(data) {
+  function renderAreasFromItems(itemsPayload) {
     AREAS.forEach((area) => {
       const el = $("meta-" + area);
       if (!el) return;
       el.textContent = "Not connected";
     });
-    const today = Array.isArray(data && data.today) ? data.today : [];
-    if (today.length) {
-      const study = $("meta-study");
-      if (study) study.textContent = today.length + " in brief";
-    }
+    if (!itemsPayload) return;
+    const buckets = {};
+    const lists = []
+      .concat(itemsPayload.today || [])
+      .concat(itemsPayload.upcoming || [])
+      .concat(itemsPayload.unscheduled || []);
+    lists.forEach((item) => {
+      const a = item.area || "general";
+      buckets[a] = (buckets[a] || 0) + 1;
+    });
+    AREAS.forEach((area) => {
+      const el = $("meta-" + area);
+      if (!el) return;
+      el.textContent = buckets[area] ? buckets[area] + " item" + (buckets[area] === 1 ? "" : "s") : "None";
+    });
   }
 
-  function renderToday(data) {
+  function renderTodayFromItems(itemsPayload) {
     const root = $("todayList");
     root.replaceChildren();
-    const today = Array.isArray(data && data.today) ? data.today : [];
-    if (!today.length) {
-      root.append(element("div", "glass empty-card", "No events or tasks in the briefing yet. Capture a note or connect richer data sources later."));
+    const today = (itemsPayload && Array.isArray(itemsPayload.today)) ? itemsPayload.today : [];
+    const upcoming = (itemsPayload && Array.isArray(itemsPayload.upcoming)) ? itemsPayload.upcoming : [];
+    if (!today.length && !upcoming.length) {
+      root.append(element("div", "glass empty-card", "No items yet. Capture something and confirm to save."));
       return;
     }
-    today.forEach((item) => {
+    function addItem(item, label) {
       const card = element("article", "glass item-card");
-      card.append(element("div", "t", "TODAY"));
-      const line = [item.time, item.title].filter(Boolean).join(" · ") || "Untitled";
-      card.append(element("p", "", line));
+      card.append(element("div", "t", (label + " · " + (item.area || "general")).toUpperCase()));
+      const bits = [item.title];
+      if (item.due_at) bits.push(new Date(item.due_at).toLocaleString());
+      if (item.amount_ngn != null) bits.push("₦" + item.amount_ngn);
+      card.append(element("p", "", bits.filter(Boolean).join(" · ")));
+      if (item.notes) card.append(element("p", "s", item.notes));
+      if (item.source_type || item.as_of) {
+        card.append(element("p", "s",
+          [item.source_type, item.as_of ? "as of " + new Date(item.as_of).toLocaleDateString() : ""]
+            .filter(Boolean).join(" · ")));
+      }
       root.append(card);
-    });
+    }
+    today.forEach((item) => addItem(item, "today"));
+    upcoming.forEach((item) => addItem(item, "upcoming"));
   }
 
   function renderBriefCards(data) {
@@ -174,8 +194,6 @@
     $("phase").textContent = pending
       ? pending + " approval" + (pending === 1 ? "" : "s") + " waiting"
       : (data && data.generated_at ? "Brief updated" : "Standing by");
-    renderAreas(data);
-    renderToday(data);
     renderBriefCards(data);
   }
 
@@ -183,7 +201,7 @@
     const root = $("memoryList");
     root.replaceChildren();
     if (!Array.isArray(items) || !items.length) {
-      root.append(element("div", "glass empty-card", "No memory entries from the API yet. Use Capture on Today to save a note."));
+      root.append(element("div", "glass empty-card", "No memory entries from the API yet."));
       return;
     }
     items.forEach((item) => {
@@ -219,6 +237,38 @@
     });
   }
 
+  function showProposal(proposal) {
+    state.proposal = proposal || {};
+    $("proposalBox").hidden = false;
+    $("propTitle").value = proposal.title || "";
+    $("propKind").value = proposal.kind || "task";
+    $("propArea").value = proposal.area || "general";
+    $("propNotes").value = proposal.notes || "";
+    $("propDue").value = proposal.due_at || "";
+    $("propAmount").value = proposal.amount_ngn != null ? String(proposal.amount_ngn) : "";
+    $("captureHint").textContent = "Review the proposal. Nothing is saved until you confirm.";
+  }
+
+  function hideProposal() {
+    state.proposal = null;
+    $("proposalBox").hidden = true;
+  }
+
+  async function loadItems() {
+    try {
+      const data = await request("/jarvis/items");
+      state.items = data;
+      renderTodayFromItems(data);
+      renderAreasFromItems(data);
+    } catch (error) {
+      renderTodayFromItems(null);
+      renderAreasFromItems(null);
+      $("todayList").replaceChildren(
+        element("div", "glass empty-card", "Items API unavailable: " + (error.message || "error"))
+      );
+    }
+  }
+
   async function loadBrief() {
     setStatus("Connecting", "busy");
     setAscii(true);
@@ -240,6 +290,7 @@
       $("connStatus").textContent = error.message || "Error";
     } finally {
       setAscii(false);
+      await loadItems();
     }
   }
 
@@ -262,20 +313,60 @@
     }
   }
 
-  async function captureNote() {
+  async function startCapture() {
     const input = $("captureInput");
     const text = (input.value || "").trim();
     if (!text) { input.focus(); return; }
     const btn = $("captureSubmit");
     btn.disabled = true;
+    $("captureHint").textContent = "Parsing…";
+    hideProposal();
+    try {
+      const data = await request("/jarvis/capture", { method: "POST", body: { text } });
+      const proposal = data.proposal || data;
+      if (!proposal || !proposal.title) {
+        throw new Error("Capture returned no proposal to review.");
+      }
+      showProposal(proposal);
+      if (data.requires_confirmation !== false) {
+        $("captureHint").textContent = "Proposal ready — edit if needed, then confirm to save.";
+      }
+    } catch (error) {
+      $("captureHint").textContent = error.message || "Capture failed.";
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function confirmCapture() {
+    const btn = $("propConfirm");
+    btn.disabled = true;
     $("captureHint").textContent = "Saving…";
     try {
-      await request("/jarvis/log", { method: "POST", body: { text } });
-      input.value = "";
-      $("captureHint").textContent = "Saved to memory via /jarvis/log. Structured capture/items will replace this when the API is ready.";
-      await loadBrief();
+      const amountRaw = $("propAmount").value.trim();
+      let amount = null;
+      if (amountRaw) {
+        amount = Number(amountRaw);
+        if (Number.isNaN(amount)) throw new Error("Amount must be a number.");
+      }
+      const body = {
+        confirmed: true,
+        title: $("propTitle").value.trim(),
+        kind: $("propKind").value,
+        area: $("propArea").value,
+        notes: $("propNotes").value.trim() || null,
+        due_at: $("propDue").value.trim() || null,
+        amount_ngn: amount
+      };
+      if (!body.title) throw new Error("Title is required.");
+      await request("/jarvis/items", { method: "POST", body });
+      $("captureInput").value = "";
+      hideProposal();
+      $("captureHint").textContent = "Saved. Refreshing Today…";
+      await loadItems();
+      $("captureHint").textContent = "Item saved.";
     } catch (error) {
-      $("captureHint").textContent = error.message || "Save failed.";
+      $("captureHint").textContent = error.message || "Save failed — nothing stored.";
     } finally {
       btn.disabled = false;
     }
@@ -327,8 +418,17 @@
     $("apiBase").value = localStorage.getItem(API_KEY) || "";
     $("saveSettings").addEventListener("click", saveSettings);
     $("refreshBrief").addEventListener("click", loadBrief);
-    $("captureSubmit").addEventListener("click", captureNote);
-    $("captureClear").addEventListener("click", () => { $("captureInput").value = ""; });
+    $("captureSubmit").addEventListener("click", startCapture);
+    $("captureClear").addEventListener("click", () => {
+      $("captureInput").value = "";
+      hideProposal();
+      $("captureHint").textContent = "Uses POST /jarvis/capture — nothing is saved until you confirm.";
+    });
+    $("propCancel").addEventListener("click", () => {
+      hideProposal();
+      $("captureHint").textContent = "Cancelled — nothing was saved.";
+    });
+    $("propConfirm").addEventListener("click", confirmCapture);
     document.querySelectorAll(".area-card").forEach((card) => {
       card.addEventListener("click", () => {
         $("captureInput").placeholder = "Add a note for " + (card.dataset.area || "this area") + "…";
