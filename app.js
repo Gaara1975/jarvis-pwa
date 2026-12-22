@@ -35,7 +35,7 @@
   async function request(path, options = {}) {
     const cfg = config();
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 70000);
+    const timeout = setTimeout(() => controller.abort(), 130000);
     try {
       const response = await fetch(cfg.base + path, {
         method: options.method || "GET",
