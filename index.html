@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#05070b">
+<meta name="theme-color" content="#06080f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Jarvis">
@@ -11,89 +11,121 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div class="ambient"></div>
+<div class="ambient" aria-hidden="true">
+  <div class="ambient-orb a1"></div>
+  <div class="ambient-orb a2"></div>
+  <div class="spiral-ring s1"></div>
+  <div class="spiral-ring s2"></div>
+</div>
+
 <div class="app">
+  <!-- HOME / TODAY -->
   <div class="panel active" id="panel-home">
-    <header>
+    <header class="glass-header">
       <div>
         <div class="brand">JARVIS</div>
         <div class="status"><span class="orb-dot" id="dot"></span><span id="statusText">Online</span></div>
       </div>
-      <div>
+      <div class="header-right">
         <div class="clock" id="clock">--:--</div>
         <div class="date" id="date"></div>
       </div>
     </header>
-    <div class="stage">
-      <div class="orb-wrap" id="orbWrap">
-        <div class="halo"></div>
-        <div class="ring r1"></div>
-        <div class="ring r2"></div>
-        <div class="ring r3"></div>
-        <div class="sonar"></div>
-        <canvas id="orb"></canvas>
-        <div id="workers"></div>
-      </div>
-      <div class="label" id="phase">Breathing</div>
-    </div>
-    <div class="dock">
-      <div id="chat"></div>
-      <div class="chips">
-        <button class="chip" data-act="refresh">Refresh brief</button>
-      </div>
-      <form id="form" style="display:none">
-        <button class="mic" type="button" id="mic" title="Listening visual">●</button>
-        <input type="text" id="msg" placeholder="Talk to Jarvis..." autocomplete="off" enterkeyhint="send">
-        <button class="send" id="sendBtn" type="submit">Send</button>
-      </form>
-      <p id="chatDisabled" style="color:var(--muted);font-size:12px;text-align:center;padding:8px 0;">Chat is not in v1 — use Morning brief / Approvals / Memory.</p>
+
+    <div class="home-scroll">
+      <section class="hero glass">
+        <div class="ascii-loader" id="asciiLoader" aria-hidden="true">·</div>
+        <div class="hero-title" id="heroTitle">Good afternoon</div>
+        <div class="hero-sub" id="phase">Standing by</div>
+        <p class="hero-spoken" id="spokenBrief">Connect your API in Settings to load today’s briefing.</p>
+      </section>
+
+      <section class="section">
+        <div class="section-label">Life areas</div>
+        <div class="area-grid" id="areaGrid">
+          <button class="area-card glass" data-area="study"><span class="area-icon">◈</span><span class="area-name">Study</span><span class="area-meta" id="meta-study">—</span></button>
+          <button class="area-card glass" data-area="football"><span class="area-icon">◎</span><span class="area-name">Football</span><span class="area-meta" id="meta-football">—</span></button>
+          <button class="area-card glass" data-area="relationships"><span class="area-icon">◇</span><span class="area-name">People</span><span class="area-meta" id="meta-relationships">—</span></button>
+          <button class="area-card glass" data-area="finance"><span class="area-icon">⬡</span><span class="area-name">Finance</span><span class="area-meta" id="meta-finance">—</span></button>
+          <button class="area-card glass" data-area="shopping"><span class="area-icon">▣</span><span class="area-name">Shopping</span><span class="area-meta" id="meta-shopping">—</span></button>
+          <button class="area-card glass" data-area="meals"><span class="area-icon">◉</span><span class="area-name">Meals</span><span class="area-meta" id="meta-meals">—</span></button>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-label">Today</div>
+        <div id="todayList" class="stack">
+          <div class="glass empty-card">No events or tasks yet. Capture something below, or connect the API.</div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-label">Capture</div>
+        <div class="glass capture-box">
+          <textarea id="captureInput" maxlength="2000" rows="3" placeholder="Tell Jarvis a commitment, expense, or note…" aria-label="Capture note"></textarea>
+          <div class="capture-actions">
+            <button type="button" class="btn-ghost" id="captureClear">Clear</button>
+            <button type="button" class="btn-primary" id="captureSubmit">Save to memory</button>
+          </div>
+          <p class="hint" id="captureHint">Saves via POST /jarvis/log until capture/items endpoints exist. Nothing is invented.</p>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-label">Brief cards</div>
+        <div id="briefCards" class="stack"></div>
+      </section>
     </div>
   </div>
 
+  <!-- MEMORY -->
   <div class="panel" id="panel-memory">
     <div class="panel-body">
-      <h2>MEMORY</h2>
-      <div id="memoryList" class="empty">No memory entries yet. Connect the remote API to load them.</div>
+      <h2 class="panel-title">Memory</h2>
+      <p class="hint">What Jarvis remembers — from your notes and API memory only.</p>
+      <div id="memoryList" class="stack">
+        <div class="glass empty-card">No memory entries yet.</div>
+      </div>
     </div>
   </div>
 
+  <!-- APPROVALS -->
   <div class="panel" id="panel-approve">
     <div class="panel-body">
-      <h2>APPROVALS</h2>
-      <div id="approvalList" class="empty">No pending approvals.</div>
+      <h2 class="panel-title">Approvals</h2>
+      <p class="hint">Record-only in v1. Approve does not execute external actions.</p>
+      <div id="approvalList" class="stack">
+        <div class="glass empty-card">No pending approvals.</div>
+      </div>
     </div>
   </div>
 
+  <!-- SETTINGS -->
   <div class="panel" id="panel-settings">
     <div class="panel-body">
-      <h2>SETTINGS</h2>
-      <div class="field">
-        <label>Jarvis API base URL</label>
-        <input id="apiBase" type="url" placeholder="https://your-api.example.com" autocomplete="off">
+      <h2 class="panel-title">Settings</h2>
+      <div class="glass field-card">
+        <label for="apiBase">API base URL</label>
+        <input id="apiBase" type="url" placeholder="https://jarvis-api-0zb8.onrender.com" autocomplete="off">
+        <label for="apiToken">X-Jarvis-Token</label>
+        <input id="apiToken" type="password" placeholder="token stored only on this device" autocomplete="off">
+        <button type="button" class="btn-primary" id="saveSettings">Save &amp; connect</button>
+        <p class="hint" id="connStatus">Token stays in localStorage. Never committed.</p>
       </div>
-      <div class="field">
-        <label>X-Jarvis-Token value</label>
-        <input id="apiToken" type="password" placeholder="your jarvis token" autocomplete="off">
+      <div class="glass field-card">
+        <button type="button" class="btn-ghost" id="refreshBrief">Refresh briefing</button>
       </div>
-      <div class="field">
-        <button id="saveSettings">Save connection</button>
-      </div>
-      <p style="color:var(--muted);font-size:12px;margin-top:16px;">
-        Token is stored only in this browser (localStorage). Never committed to the repo.
-        Add to Home Screen from Safari for the installable PWA experience.
-      </p>
-      <p id="connStatus" style="color:var(--muted);font-size:12px;margin-top:8px;"></p>
     </div>
   </div>
 
-  <nav class="tabs">
+  <nav class="tabs glass-tabs">
     <button class="tab active" data-panel="home" aria-label="Home">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-10.5z"/></svg>
-      Home
+      Today
     </button>
     <button class="tab" data-panel="memory" aria-label="Memory">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z"/><path d="M8 11h8M8 15h5"/></svg>
@@ -109,19 +141,6 @@
     </button>
   </nav>
 </div>
-
-<div class="modal" id="modal">
-  <div class="box">
-    <div class="lab">Approval needed</div>
-    <h2 id="apTitle"></h2>
-    <pre id="apDetail"></pre>
-    <div class="btns">
-      <button class="no" id="apNo">Cancel</button>
-      <button class="yes" id="apYes">Approve</button>
-    </div>
-  </div>
-</div>
-
 <script src="app.js"></script>
 </body>
 </html>
