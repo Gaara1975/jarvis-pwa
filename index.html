@@ -23,7 +23,6 @@
 </div>
 
 <div class="app">
-  <!-- HOME / TODAY -->
   <div class="panel active" id="panel-home">
     <header class="glass-header">
       <div>
@@ -69,9 +68,44 @@
           <textarea id="captureInput" maxlength="2000" rows="3" placeholder="Tell Jarvis a commitment, expense, or note…" aria-label="Capture note"></textarea>
           <div class="capture-actions">
             <button type="button" class="btn-ghost" id="captureClear">Clear</button>
-            <button type="button" class="btn-primary" id="captureSubmit">Save to memory</button>
+            <button type="button" class="btn-primary" id="captureSubmit">Review capture</button>
           </div>
-          <p class="hint" id="captureHint">Saves via POST /jarvis/log until capture/items endpoints exist. Nothing is invented.</p>
+          <p class="hint" id="captureHint">Uses POST /jarvis/capture — nothing is saved until you confirm.</p>
+          <div id="proposalBox" class="proposal-box" hidden>
+            <div class="section-label">Review before saving</div>
+            <label>Title</label>
+            <input id="propTitle" type="text" maxlength="200">
+            <label>Kind</label>
+            <select id="propKind">
+              <option value="task">task</option>
+              <option value="event">event</option>
+              <option value="expense">expense</option>
+              <option value="goal">goal</option>
+              <option value="shopping">shopping</option>
+              <option value="fact">fact</option>
+            </select>
+            <label>Area</label>
+            <select id="propArea">
+              <option value="study">study</option>
+              <option value="football">football</option>
+              <option value="relationships">relationships</option>
+              <option value="finance">finance</option>
+              <option value="shopping">shopping</option>
+              <option value="meals">meals</option>
+              <option value="routines">routines</option>
+              <option value="general">general</option>
+            </select>
+            <label>Notes</label>
+            <textarea id="propNotes" rows="2" maxlength="2000"></textarea>
+            <label>Due (ISO optional)</label>
+            <input id="propDue" type="text" placeholder="2026-12-22T18:00:00+01:00">
+            <label>Amount ₦ (optional)</label>
+            <input id="propAmount" type="text" inputmode="decimal" placeholder="5000">
+            <div class="capture-actions" style="margin-top:10px">
+              <button type="button" class="btn-ghost" id="propCancel">Cancel</button>
+              <button type="button" class="btn-primary" id="propConfirm">Confirm &amp; save</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -82,7 +116,6 @@
     </div>
   </div>
 
-  <!-- MEMORY -->
   <div class="panel" id="panel-memory">
     <div class="panel-body">
       <h2 class="panel-title">Memory</h2>
@@ -93,7 +126,6 @@
     </div>
   </div>
 
-  <!-- APPROVALS -->
   <div class="panel" id="panel-approve">
     <div class="panel-body">
       <h2 class="panel-title">Approvals</h2>
@@ -104,7 +136,6 @@
     </div>
   </div>
 
-  <!-- SETTINGS -->
   <div class="panel" id="panel-settings">
     <div class="panel-body">
       <h2 class="panel-title">Settings</h2>
