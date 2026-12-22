@@ -79,6 +79,7 @@
   function renderHome(data) {
     const chat = $("chat");
     chat.replaceChildren();
+    chat.className = "";
     addCard(chat, "TODAY'S BRIEF", data.spoken || "No briefing is available yet.", data.generated_at ? "Updated " + new Date(data.generated_at).toLocaleString() : "");
     if (data.yesterday) addCard(chat, "YESTERDAY", data.yesterday);
     const today = Array.isArray(data.today) ? data.today : [];
