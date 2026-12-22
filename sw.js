@@ -1,5 +1,8 @@
-const CACHE = "jarvis-shell-v4";
-const ASSETS = ["./", "./index.html", "./app.css", "./app.js", "./manifest.json", "./icon.svg"];
+const CACHE = "jarvis-shell-v5";
+const ASSETS = [
+  "./", "./index.html", "./app.css", "./app.js", "./manifest.json",
+  "./icon.svg", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png"
+];
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
@@ -25,7 +28,6 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
-  if (url.pathname.includes("/jarvis")) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const cached = await cache.match(request);
