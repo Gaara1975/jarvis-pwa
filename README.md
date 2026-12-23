@@ -35,3 +35,7 @@ A free API host may sleep. If the first request times out, wait about a minute a
 ## Morning briefing
 
 When the API URL and Jarvis token are configured, the PWA requests `GET /jarvis` on launch, displays the returned `spoken` briefing, and reads it aloud when browser speech is available. The briefing is built from saved tasks and events, recent completions, and pending approvals. Email and calendar details only appear after those sources are integrated; the PWA never fabricates them.
+
+
+## Push notifications
+Open Settings after Jarvis is installed on the iPhone Home Screen. Tap **Enable notifications** and allow the iOS permission prompt. Use **Send test** to verify delivery. iOS web push requires iOS/iPadOS 16.4 or later and the installed Home Screen app; a normal Safari tab cannot subscribe on iPhone.
