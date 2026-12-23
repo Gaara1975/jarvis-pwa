@@ -125,6 +125,16 @@
     state.speechPrimed = true;
   }
 
+  function alfredVoice() {
+    const voices = window.speechSynthesis.getVoices();
+    const british = voices.filter((voice) => /^en-GB/i.test(voice.lang));
+    const preferred = british.find((voice) =>
+      /daniel|arthur|oliver|george|thomas|ryan|uk english male/i.test(voice.name)
+    );
+    return preferred || british.find((voice) => /male/i.test(voice.name)) ||
+      british[0] || voices.find((voice) => /^en/i.test(voice.lang)) || null;
+  }
+
   let typingTimer = 0;
   function speak(text) {
     if (typingTimer) clearInterval(typingTimer);
@@ -142,16 +152,25 @@
     let target = 0;
     let boundarySeen = false;
     const u = new SpeechSynthesisUtterance(fullText);
-    u.rate = 1.02;
+    const voice = alfredVoice();
+    if (voice) {
+      u.voice = voice;
+      u.lang = voice.lang;
+    } else {
+      u.lang = "en-GB";
+    }
+    u.rate = 0.82;
+    u.pitch = 0.78;
+    u.volume = 1;
     u.onstart = () => {
       setOrb("speaking");
       typingTimer = window.setInterval(() => {
         if (!boundarySeen) target = Math.min(fullText.length, target + 1);
         if (shown < target) {
-          shown = Math.min(target, shown + (boundarySeen ? 2 : 1));
+          shown = Math.min(target, shown + 1);
           reply.textContent = fullText.slice(0, shown);
         }
-      }, 24);
+      }, 70);
     };
     u.onboundary = (event) => {
       if (typeof event.charIndex === "number") {
