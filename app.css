@@ -43,7 +43,7 @@ html, body {
 .tick.l { left: 0; top: 50%; transform: translateY(-50%); }
 .tick.r { right: 0; top: 50%; transform: translateY(-50%); }
 
-/* Full viewport stage — centers the orb */
+/* Full viewport stage — true center */
 .stage {
   position: fixed;
   inset: 0;
@@ -51,17 +51,18 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  /* Symmetric safe-area only — orb sits at true viewport center.
+     Command bar / nav are position:fixed and do not affect flex layout. */
   padding:
-    calc(var(--safe-t) + 24px)
-    calc(var(--safe-r) + 16px)
-    calc(var(--safe-b) + 120px)
-    calc(var(--safe-l) + 16px);
+    var(--safe-t)
+    calc(var(--safe-r) + 8px)
+    var(--safe-b)
+    calc(var(--safe-l) + 8px);
   z-index: 1;
 }
 
 .orb-system {
   position: relative;
-  /* Large hero: ~82vw, but never taller than available height */
   width: min(82vw, 82vh, 340px);
   height: min(82vw, 82vh, 340px);
   flex-shrink: 0;
