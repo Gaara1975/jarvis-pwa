@@ -16,16 +16,13 @@
 <div class="hud-frame" aria-hidden="true">
   <span class="bracket tl"></span><span class="bracket tr"></span>
   <span class="bracket bl"></span><span class="bracket br"></span>
+  <span class="tick h t"></span><span class="tick h b"></span>
+  <span class="tick v l"></span><span class="tick v r"></span>
 </div>
 
 <main class="stage">
   <div class="orb-system" id="orbSystem" data-state="idle">
-    <div class="ring r1"></div>
-    <div class="ring r2"></div>
-    <div class="ring r3"></div>
-    <div class="ring r4"></div>
-    <div class="core" id="core"></div>
-    <canvas id="orbCanvas" width="400" height="400" aria-hidden="true"></canvas>
+    <canvas id="orbCanvas" width="640" height="640" aria-hidden="true"></canvas>
   </div>
   <p class="state-label" id="stateLabel">Standing by</p>
 </main>
@@ -41,7 +38,8 @@
 </section>
 
 <form class="command" id="commandForm">
-  <input type="text" id="cmdInput" placeholder="Speak to Jarvis…" autocomplete="off" enterkeyhint="send" aria-label="Command">
+  <button type="button" class="icon-btn mic" id="btnMic" aria-label="Microphone" aria-pressed="false">◉</button>
+  <input type="text" id="cmdInput" placeholder="Ask Jarvis…" autocomplete="off" enterkeyhint="send" aria-label="Command">
   <button type="submit" class="icon-btn send" aria-label="Send">↑</button>
 </form>
 
