@@ -170,3 +170,20 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .panel-inner { animation: none; }
 }
+
+.panel-body .section-label {
+  margin: 14px 0 4px;
+  color: var(--accent);
+  font-size: 10px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.panel-body .item-tabs { margin: 0 0 12px; }
+.panel-body .item-actions { gap: 6px; margin-top: 10px; }
+.panel-body .btn.small {
+  min-height: 34px;
+  height: auto;
+  padding: 7px 8px;
+  font-size: 11px;
+}
+.panel-body .btn[aria-pressed="true"] { border-color: var(--accent); }
