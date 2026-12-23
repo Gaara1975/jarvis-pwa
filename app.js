@@ -228,10 +228,10 @@
 
   async function loadMorningBriefing() {
     if (!localStorage.getItem(API_KEY) || !localStorage.getItem(TOKEN_KEY)) return;
-    state.busy = true;
     setOrb("thinking");
     try {
       const data = await request("/jarvis");
+      if (state.busy) return;
       const brief = data && typeof data.spoken === "string" ? data.spoken.trim() : "";
       if (brief) {
         showReply(brief);
@@ -240,10 +240,10 @@
         setOrb("idle");
       }
     } catch (e) {
-      showReply("I couldn't load your morning briefing. " + (e.message || "Please try again."));
-      setOrb("idle");
-    } finally {
-      state.busy = false;
+      if (!state.busy) {
+        showReply("I couldn't load your morning briefing. " + (e.message || "Please try again."));
+        setOrb("idle");
+      }
     }
   }
 
