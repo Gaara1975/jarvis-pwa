@@ -83,7 +83,10 @@ html, body {
 
 .reply {
   margin-top: 18px;
-  max-width: min(92vw, 360px);
+  width: min(92vw, 900px);
+  max-width: min(92vw, 900px);
+  max-height: 24vh;
+  overflow-y: auto;
   padding: 14px 16px;
   border-radius: 14px;
   border: 1px solid rgba(61,255,154,.22);
