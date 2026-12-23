@@ -226,6 +226,7 @@
     el.textContent = text;
   }
 
+  // Always fetch a fresh personal briefing when the PWA opens.
   async function loadMorningBriefing() {
     if (!localStorage.getItem(API_KEY) || !localStorage.getItem(TOKEN_KEY)) return;
     setOrb("thinking");
