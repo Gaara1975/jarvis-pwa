@@ -87,6 +87,8 @@ html, body {
   max-width: min(92vw, 900px);
   max-height: 24vh;
   overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   padding: 14px 16px;
   border-radius: 14px;
   border: 1px solid rgba(61,255,154,.22);
@@ -181,3 +183,5 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .panel-inner, .reply { animation: none; }
 }
+
+.reply::-webkit-scrollbar { display: none; width: 0; height: 0; }
