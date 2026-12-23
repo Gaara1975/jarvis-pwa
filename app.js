@@ -125,14 +125,14 @@
     state.speechPrimed = true;
   }
 
-  function alfredVoice() {
+  function femaleVoice() {
     const voices = window.speechSynthesis.getVoices();
-    const british = voices.filter((voice) => /^en-GB/i.test(voice.lang));
-    const preferred = british.find((voice) =>
-      /daniel|arthur|oliver|george|thomas|ryan|uk english male/i.test(voice.name)
-    );
-    return preferred || british.find((voice) => /male/i.test(voice.name)) ||
-      british[0] || voices.find((voice) => /^en/i.test(voice.lang)) || null;
+    const english = voices.filter((voice) => /^en(?:-|$)/i.test(voice.lang));
+    const femaleNames = /female|samantha|victoria|zira|hazel|susan|karen|moira|tessa|fiona|sonia|jenny|aria|ava|libby|maisie|serena|natasha|emily|olivia/i;
+    const british = english.filter((voice) => /^en-GB/i.test(voice.lang));
+    return british.find((voice) => femaleNames.test(voice.name)) ||
+      english.find((voice) => femaleNames.test(voice.name)) ||
+      british[0] || english[0] || voices[0] || null;
   }
 
   let typingTimer = 0;
@@ -152,15 +152,15 @@
     let target = 0;
     let boundarySeen = false;
     const u = new SpeechSynthesisUtterance(fullText);
-    const voice = alfredVoice();
+    const voice = femaleVoice();
     if (voice) {
       u.voice = voice;
       u.lang = voice.lang;
     } else {
       u.lang = "en-GB";
     }
-    u.rate = 0.82;
-    u.pitch = 0.78;
+    u.rate = 1.0;
+    u.pitch = 1.08;
     u.volume = 1;
     u.onstart = () => {
       setOrb("speaking");
@@ -375,9 +375,6 @@
   document.addEventListener("DOMContentLoaded", () => {
     recognition = setupMic();
     $("panelClose").onclick = closePanel;
-    $("btnMusic").onclick = () => {
-      window.open("https://open.spotify.com/track/6RDVwKLpBBEksWdp9jwBlD", "_blank", "noopener,noreferrer");
-    };
     $("btnSettings").onclick = showSettings;
     $("btnMute").onclick = () => {
       state.mute = !state.mute;
