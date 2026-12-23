@@ -284,41 +284,153 @@
     }
   }
 
-  async function showToday() {
+  async function showToday(status = "open") {
     setOrb("thinking");
     openPanel("Today", "Loading…");
     try {
-      const d = await request("/jarvis/items");
-      state.items = d;
+      const d = await request("/jarvis/items?status=" + encodeURIComponent(status));
+      if (status === "open") state.items = d;
       const wrap = el("div");
-      const sections = [
-        ["Today", d.today || []],
-        ["Upcoming", d.upcoming || []],
-        ["Unscheduled", d.unscheduled || []]
-      ];
-      let any = false;
-      sections.forEach(([label, list]) => {
-        if (!list.length) {
-          const empty = el("div", "item");
-          empty.append(el("div", "", label));
-          empty.append(el("div", "meta", "None"));
-          wrap.append(empty);
-          return;
-        }
-        any = true;
-        list.forEach((item) => {
-          const row = el("div", "item");
-          row.append(el("div", "", item.title || "Untitled"));
-          row.append(el("div", "meta", [label, item.area, item.due_at ? new Date(item.due_at).toLocaleString() : null].filter(Boolean).join(" · ")));
-          wrap.append(row);
-        });
+      const tabs = el("div", "row item-tabs");
+      [["open","Open"],["done","Done"],["archived","Archived"]].forEach(([value,label]) => {
+        const tab = el("button", "btn small" + (status === value ? " primary" : ""), label);
+        tab.type = "button";
+        tab.setAttribute("aria-pressed", status === value ? "true" : "false");
+        tab.onclick = () => showToday(value);
+        tabs.append(tab);
       });
-      if (!any) wrap.append(el("div", "empty", "No items yet."));
-      openPanel("Today", wrap);
+      wrap.append(tabs);
+
+      if (status === "open") {
+        const sections = [["Today", d.today || []],["Upcoming", d.upcoming || []],["Unscheduled", d.unscheduled || []]];
+        let any = false;
+        sections.forEach(([label,list]) => {
+          if (!list.length) return;
+          any = true;
+          const heading = el("div", "section-label", label);
+          wrap.append(heading);
+          list.forEach(item => wrap.append(renderItemRow(item, true)));
+        });
+        if (!any) wrap.append(el("div", "empty", "No open items."));
+      } else {
+        const list = d.items || [];
+        if (!list.length) wrap.append(el("div", "empty", status === "done" ? "No completed items." : "Archive is empty."));
+        list.forEach(item => wrap.append(renderItemRow(item, false)));
+      }
+      openPanel(status === "open" ? "Today" : status === "done" ? "Completed" : "Archive", wrap);
       setOrb("idle");
     } catch (e) {
       openPanel("Today", e.message);
       setOrb("idle");
+    }
+  }
+
+  function renderItemRow(item, active) {
+    const row = el("div", "item");
+    row.append(el("div", "", item.title || "Untitled"));
+    const due = item.due_at ? new Date(item.due_at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" }) : "No date";
+    row.append(el("div", "meta", [item.area, due].filter(Boolean).join(" · ")));
+    if (active) {
+      const actions = el("div", "row item-actions");
+      const edit = el("button", "btn small", "Edit");
+      edit.type = "button";
+      edit.onclick = () => showItemEditor(item);
+      const done = el("button", "btn small", "Complete");
+      done.type = "button";
+      done.onclick = () => transitionItem(item.id, "complete", done);
+      const archive = el("button", "btn small", "Archive");
+      archive.type = "button";
+      archive.onclick = () => transitionItem(item.id, "archive", archive);
+      actions.append(edit, done, archive);
+      row.append(actions);
+    }
+    return row;
+  }
+
+  function showItemEditor(item) {
+    const wrap = el("div");
+    wrap.append(el("div", "meta", "Edit item details. Save to apply changes."));
+    const field = (label, id, value, type) => {
+      wrap.append(el("label", "", label));
+      let input;
+      if (type === "kind" || type === "area") {
+        input = document.createElement("select");
+        const values = type === "kind"
+          ? ["task","event","expense","goal","shopping","fact"]
+          : ["study","football","relationships","finance","shopping","meals","routines","general"];
+        values.forEach(value => {
+          const option = el("option", "", value);
+          option.value = value;
+          option.selected = value === (item[type] || (type === "kind" ? "task" : "general"));
+          input.append(option);
+        });
+      } else if (type === "notes") {
+        input = document.createElement("textarea");
+        input.value = value || "";
+      } else if (type === "due") {
+        input = document.createElement("input");
+        input.type = "datetime-local";
+        input.value = localFromISO(value);
+      } else {
+        input = document.createElement("input");
+        input.value = value == null ? "" : String(value);
+      }
+      input.id = id;
+      wrap.append(input);
+    };
+    field("Title", "eTitle", item.title, "text");
+    field("Kind", "eKind", item.kind, "kind");
+    field("Area", "eArea", item.area, "area");
+    field("Notes", "eNotes", item.notes, "notes");
+    field("Due (Lagos)", "eDue", item.due_at, "due");
+    field("Amount ₦", "eAmount", item.amount_ngn, "text");
+    const actions = el("div", "row");
+    const cancel = el("button", "btn small", "Cancel");
+    cancel.type = "button";
+    cancel.onclick = () => showToday();
+    const save = el("button", "btn primary small", "Save changes");
+    save.type = "button";
+    save.onclick = () => saveItemEdit(item.id, save);
+    actions.append(cancel, save);
+    wrap.append(actions);
+    openPanel("Edit item", wrap);
+  }
+
+  async function saveItemEdit(id, button) {
+    button.disabled = true;
+    try {
+      const amountRaw = $("eAmount").value.trim();
+      const body = {
+        confirmed: true,
+        title: $("eTitle").value.trim(),
+        kind: $("eKind").value,
+        area: $("eArea").value,
+        notes: $("eNotes").value.trim() || null,
+        due_at: lagosISOFromLocal($("eDue").value),
+        amount_ngn: amountRaw ? Number(amountRaw) : null
+      };
+      if (!body.title) throw new Error("Title required.");
+      if (amountRaw && !Number.isFinite(body.amount_ngn)) throw new Error("Amount must be a valid number.");
+      await request("/jarvis/items/" + encodeURIComponent(id), { method: "PATCH", body });
+      await showToday();
+    } catch (e) {
+      openPanel("Edit item", e.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function transitionItem(id, action, button) {
+    button.disabled = true;
+    try {
+      await request("/jarvis/items/" + encodeURIComponent(id) + "/" + action, {
+        method: "POST", body: { confirmed: true }
+      });
+      await showToday();
+    } catch (e) {
+      openPanel("Today", e.message);
+    } finally {
+      button.disabled = false;
     }
   }
 
