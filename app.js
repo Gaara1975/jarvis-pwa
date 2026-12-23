@@ -125,23 +125,49 @@
     state.speechPrimed = true;
   }
 
+  let typingTimer = 0;
   function speak(text) {
-    if (state.mute || !text || !window.speechSynthesis) { setOrb("idle"); return; }
+    if (typingTimer) clearInterval(typingTimer);
+    if (state.mute || !text || !window.speechSynthesis) {
+      showReply(text);
+      setOrb("idle");
+      return;
+    }
     window.speechSynthesis.cancel();
-    const parts = String(text).match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [String(text)];
-    let i = 0;
-    const next = () => {
-      if (i >= parts.length) { setOrb("idle"); return; }
-      const chunk = parts[i++].trim();
-      if (!chunk) { next(); return; }
-      const u = new SpeechSynthesisUtterance(chunk);
-      u.rate = 1.02;
-      u.onstart = () => setOrb("speaking");
-      u.onend = next;
-      u.onerror = next;
-      window.speechSynthesis.speak(u);
+    const fullText = String(text);
+    const reply = $("reply");
+    reply.hidden = false;
+    reply.textContent = "";
+    let shown = 0;
+    let target = 0;
+    let boundarySeen = false;
+    const u = new SpeechSynthesisUtterance(fullText);
+    u.rate = 1.02;
+    u.onstart = () => {
+      setOrb("speaking");
+      typingTimer = window.setInterval(() => {
+        if (!boundarySeen) target = Math.min(fullText.length, target + 1);
+        if (shown < target) {
+          shown = Math.min(target, shown + (boundarySeen ? 2 : 1));
+          reply.textContent = fullText.slice(0, shown);
+        }
+      }, 24);
     };
-    next();
+    u.onboundary = (event) => {
+      if (typeof event.charIndex === "number") {
+        boundarySeen = true;
+        target = Math.max(target, Math.min(fullText.length, event.charIndex + (event.charLength || 1)));
+      }
+    };
+    const finish = () => {
+      if (typingTimer) clearInterval(typingTimer);
+      typingTimer = 0;
+      reply.textContent = fullText;
+      setOrb("idle");
+    };
+    u.onend = finish;
+    u.onerror = finish;
+    window.speechSynthesis.speak(u);
   }
 
   let recognition = null;
