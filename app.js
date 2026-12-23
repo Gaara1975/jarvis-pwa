@@ -375,6 +375,9 @@
   document.addEventListener("DOMContentLoaded", () => {
     recognition = setupMic();
     $("panelClose").onclick = closePanel;
+    $("btnMusic").onclick = () => {
+      window.open("https://open.spotify.com/track/6RDVwKLpBBEksWdp9jwBlD", "_blank", "noopener,noreferrer");
+    };
     $("btnSettings").onclick = showSettings;
     $("btnMute").onclick = () => {
       state.mute = !state.mute;
