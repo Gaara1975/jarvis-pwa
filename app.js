@@ -9,13 +9,16 @@
     mode: "idle",
     proposal: null,
     items: null,
-    recognizing: false
+    recognizing: false,
+    speechPrimed: false
   };
 
   const orb = {
-    t: 0,
     reduce: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    intensity: 1
+    intensity: 1,
+    lastFrame: 0,
+    raf: 0,
+    visible: true
   };
 
   function setOrb(mode) {
@@ -28,24 +31,34 @@
       speaking: "Speaking"
     };
     $("stateLabel").textContent = labels[state.mode] || "Standing by";
-    orb.intensity = state.mode === "idle" ? 1 : state.mode === "listening" ? 1.25 : state.mode === "thinking" ? 1.45 : 1.6;
+    orb.intensity =
+      state.mode === "idle" ? 1 :
+      state.mode === "listening" ? 1.25 :
+      state.mode === "thinking" ? 1.45 : 1.6;
+    if (orb.reduce) drawOrb(performance.now(), true);
   }
 
-  function drawOrb(ts) {
+  function drawOrb(ts, force) {
+    if (!orb.visible && !force) return;
+    if (!force && ts - orb.lastFrame < 33) {
+      orb.raf = requestAnimationFrame(drawOrb);
+      return;
+    }
+    orb.lastFrame = ts;
+
     const c = $("orbCanvas");
     if (!c) return;
     const ctx = c.getContext("2d");
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const size = c.clientWidth;
+    const size = c.clientWidth || 320;
     if (c.width !== size * dpr) {
       c.width = size * dpr;
       c.height = size * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-    const w = size, h = size, cx = w / 2, cy = h / 2;
-    const t = (ts || 0) * 0.001;
-    orb.t = t;
-    ctx.clearRect(0, 0, w, h);
+    const w = size, cx = w / 2, cy = w / 2;
+    const t = ts * 0.001;
+    ctx.clearRect(0, 0, w, w);
 
     const boost = orb.intensity;
     const pulse = 1 + Math.sin(t * (state.mode === "speaking" ? 6 : 2.2)) * 0.03 * boost;
@@ -59,11 +72,11 @@
     ctx.arc(cx, cy, w * 0.5, 0, Math.PI * 2);
     ctx.fill();
 
-    const rings = 14;
+    const rings = 12;
     for (let i = 0; i < rings; i++) {
       const p = i / rings;
       const baseR = w * (0.14 + p * 0.34) * pulse;
-      const spin = t * (0.15 + p * 0.35) * (i % 2 ? -1 : 1) * (state.mode === "thinking" ? 2.4 : 1);
+      const spin = orb.reduce ? 0 : t * (0.15 + p * 0.35) * (i % 2 ? -1 : 1) * (state.mode === "thinking" ? 2.4 : 1);
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(spin);
@@ -77,45 +90,19 @@
       ctx.setLineDash([]);
 
       if (i % 2 === 0) {
-        const ticks = 18 + i * 2;
+        const ticks = 12 + i;
         for (let k = 0; k < ticks; k++) {
           const a = (k / ticks) * Math.PI * 2;
-          const x1 = Math.cos(a) * (baseR - 2);
-          const y1 = Math.sin(a) * (baseR - 2);
-          const x2 = Math.cos(a) * (baseR + 3 + (k % 3));
-          const y2 = Math.sin(a) * (baseR + 3 + (k % 3));
           ctx.beginPath();
-          ctx.strokeStyle = `rgba(154,255,200,${0.25 * boost})`;
+          ctx.strokeStyle = `rgba(154,255,200,${0.22 * boost})`;
           ctx.lineWidth = 0.7;
-          ctx.moveTo(x1, y1);
-          ctx.lineTo(x2, y2);
+          ctx.moveTo(Math.cos(a) * (baseR - 2), Math.sin(a) * (baseR - 2));
+          ctx.lineTo(Math.cos(a) * (baseR + 3), Math.sin(a) * (baseR + 3));
           ctx.stroke();
         }
       }
-
-      if (i % 3 === 1) {
-        ctx.beginPath();
-        ctx.strokeStyle = `rgba(255,255,255,${0.12 * boost})`;
-        ctx.lineWidth = 1.4;
-        ctx.arc(0, 0, baseR * 1.02, spin, spin + 0.9);
-        ctx.stroke();
-      }
       ctx.restore();
     }
-
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(t * 0.08);
-    for (let s = 0; s < 6; s++) {
-      ctx.rotate(Math.PI / 3);
-      ctx.beginPath();
-      ctx.strokeStyle = `rgba(61,255,154,${0.12 * boost})`;
-      ctx.lineWidth = 0.6;
-      ctx.moveTo(w * 0.08, 0);
-      ctx.lineTo(w * 0.42, 0);
-      ctx.stroke();
-    }
-    ctx.restore();
 
     const coreR = w * 0.055 * pulse * (state.mode === "listening" ? 1.15 : 1);
     const coreGrad = ctx.createRadialGradient(cx - coreR * 0.3, cy - coreR * 0.3, 0, cx, cy, coreR * 2.2);
@@ -136,29 +123,50 @@
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    const pr = w * 0.1 * pulse;
-    for (let i = 0; i < 12; i++) {
-      const a = t * 1.8 + (i / 12) * Math.PI * 2;
-      const px = cx + Math.cos(a) * pr;
-      const py = cy + Math.sin(a) * pr * 0.7;
-      ctx.beginPath();
-      ctx.fillStyle = `rgba(154,255,200,${0.7 * boost})`;
-      ctx.arc(px, py, 1.4, 0, Math.PI * 2);
-      ctx.fill();
+    if (!orb.reduce && orb.visible) {
+      orb.raf = requestAnimationFrame(drawOrb);
     }
+  }
 
-    if (!orb.reduce) requestAnimationFrame(drawOrb);
+  function startOrbLoop() {
+    cancelAnimationFrame(orb.raf);
+    orb.raf = requestAnimationFrame(drawOrb);
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    orb.visible = !document.hidden;
+    if (orb.visible && !orb.reduce) startOrbLoop();
+    else cancelAnimationFrame(orb.raf);
+  });
+
+  function primeSpeech() {
+    if (state.speechPrimed || !window.speechSynthesis) return;
+    const u = new SpeechSynthesisUtterance(" ");
+    u.volume = 0;
+    window.speechSynthesis.speak(u);
+    state.speechPrimed = true;
   }
 
   function speak(text) {
     if (state.mute || !text || !window.speechSynthesis) return;
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(String(text).slice(0, 500));
-    u.rate = 1.02;
-    u.onstart = () => setOrb("speaking");
-    u.onend = () => setOrb("idle");
-    u.onerror = () => setOrb("idle");
-    window.speechSynthesis.speak(u);
+    const parts = String(text).match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [String(text)];
+    let i = 0;
+    const next = () => {
+      if (i >= parts.length) {
+        setOrb("idle");
+        return;
+      }
+      const chunk = parts[i++].trim();
+      if (!chunk) { next(); return; }
+      const u = new SpeechSynthesisUtterance(chunk);
+      u.rate = 1.02;
+      u.onstart = () => setOrb("speaking");
+      u.onend = next;
+      u.onerror = next;
+      window.speechSynthesis.speak(u);
+    };
+    next();
   }
 
   let recognition = null;
@@ -166,7 +174,7 @@
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return null;
     const r = new SR();
-    r.lang = "en-US";
+    r.lang = "en-NG";
     r.interimResults = false;
     r.continuous = false;
     r.onstart = () => {
@@ -224,8 +232,10 @@
       let data = {};
       try { data = raw ? JSON.parse(raw) : {}; } catch {}
       if (!res.ok) {
-        const map = { 401: "Token rejected.", 404: "Not found.", 409: "Already answered.", 503: "Server waking — retry." };
-        throw new Error(map[res.status] || ("Error " + res.status));
+        const msg = (data && (data.error || data.message)) ||
+          ({ 401: "Token rejected.", 404: "Not found.", 409: "Already answered.", 503: "Server waking — retry." }[res.status]) ||
+          ("Error " + res.status);
+        throw new Error(msg);
       }
       return data;
     } catch (e) {
@@ -253,6 +263,7 @@
   }
 
   async function showBrief() {
+    primeSpeech();
     setOrb("thinking");
     openPanel("Brief", "Loading…");
     try {
@@ -313,6 +324,7 @@
 
   function showCapture(seed) {
     const wrap = el("div");
+    wrap.append(el("div", "meta", "Saves a note/commitment after you confirm — not a general question bot."));
     const ta = document.createElement("textarea");
     ta.id = "capText";
     ta.placeholder = "Commitment, expense, or note…";
@@ -349,6 +361,27 @@
     }
   }
 
+  function lagosISOFromLocal(localVal) {
+    if (!localVal) return null;
+    return localVal.length === 16 ? localVal + ":00+01:00" : localVal + "+01:00";
+  }
+
+  function localFromISO(iso) {
+    if (!iso) return "";
+    try {
+      const d = new Date(iso);
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Africa/Lagos",
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hour12: false
+      }).formatToParts(d);
+      const get = (t) => (parts.find((p) => p.type === t) || {}).value || "";
+      return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+    } catch {
+      return "";
+    }
+  }
+
   function renderProposal(wrap, p) {
     wrap.replaceChildren();
     wrap.append(el("div", "meta", "Review before saving"));
@@ -367,6 +400,10 @@
         });
       } else if (type === "ta") {
         input = document.createElement("textarea"); input.value = value || "";
+      } else if (type === "datetime") {
+        input = document.createElement("input");
+        input.type = "datetime-local";
+        input.value = localFromISO(value);
       } else {
         input = document.createElement("input"); input.value = value || "";
       }
@@ -377,7 +414,7 @@
     field("Kind", "pKind", p.kind || "task", "kind");
     field("Area", "pArea", p.area || "general", "area");
     field("Notes", "pNotes", p.notes || "", "ta");
-    field("Due (ISO)", "pDue", p.due_at || "");
+    field("Due (Lagos)", "pDue", p.due_at || "", "datetime");
     field("Amount ₦", "pAmt", p.amount_ngn != null ? String(p.amount_ngn) : "");
     const row = el("div", "row");
     const cancel = el("button", "btn", "Cancel");
@@ -406,7 +443,7 @@
         kind: $("pKind").value,
         area: $("pArea").value,
         notes: $("pNotes").value.trim() || null,
-        due_at: $("pDue").value.trim() || null,
+        due_at: lagosISOFromLocal($("pDue").value),
         amount_ngn: amount
       };
       if (!body.title) throw new Error("Title required.");
@@ -425,46 +462,34 @@
     wrap.append(el("label", "", "API base URL"));
     const base = document.createElement("input");
     base.value = localStorage.getItem(API_KEY) || "";
-    base.placeholder = "https://your-jarvis-api.onrender.com";
+    base.placeholder = "https://…";
     wrap.append(base);
     wrap.append(el("label", "", "X-Jarvis-Token"));
     const tok = document.createElement("input");
     tok.type = "password";
-    tok.autocomplete = "new-password";
-    tok.placeholder = localStorage.getItem(TOKEN_KEY) ? "Saved token (enter again to replace)" : "Paste your private token";
     wrap.append(tok);
-
-    const status = el("div", "meta", "Connection not tested.");
-    status.style.marginTop = "10px";
     const row = el("div", "row");
     const save = el("button", "btn primary", "Save & test");
     save.type = "button";
     save.onclick = async () => {
-      save.disabled = true;
-      status.textContent = "Checking API connection…";
       try {
         const u = new URL(base.value.trim());
-        if (u.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(u.hostname)) {
-          throw new Error("Use an HTTPS API URL.");
-        }
-        const token = tok.value.trim() || localStorage.getItem(TOKEN_KEY) || "";
-        if (!token) throw new Error("Enter your private API token.");
+        if (!tok.value.trim()) throw new Error("Token required");
         localStorage.setItem(API_KEY, u.href.replace(/\/+$/, ""));
-        localStorage.setItem(TOKEN_KEY, token);
-        const result = await request("/jarvis/items");
-        const todayCount = Array.isArray(result.today) ? result.today.length : 0;
-        const upcomingCount = Array.isArray(result.upcoming) ? result.upcoming.length : 0;
-        const unscheduledCount = Array.isArray(result.unscheduled) ? result.unscheduled.length : 0;
-        status.textContent = "Connected. " + (todayCount + upcomingCount + unscheduledCount) + " open items received.";
-        openPanel("Settings", wrap);
+        localStorage.setItem(TOKEN_KEY, tok.value.trim());
+        openPanel("Settings", "Saved. Testing reachability…");
+        try {
+          await request("/");
+          openPanel("Settings", "Saved. API reachable.");
+        } catch (e) {
+          openPanel("Settings", "Saved on device. Reachability: " + e.message);
+        }
       } catch (e) {
-        status.textContent = "Connection failed: " + e.message;
-      } finally {
-        save.disabled = false;
+        openPanel("Settings", e.message || "Invalid.");
       }
     };
     row.append(save);
-    wrap.append(row, status);
+    wrap.append(row);
     openPanel("Settings", wrap);
   }
 
@@ -479,7 +504,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     recognition = setupMic();
     $("panelClose").onclick = closePanel;
-    $("btnBrief").onclick = showBrief;
+    $("btnBrief").onclick = () => { primeSpeech(); showBrief(); };
     $("btnToday").onclick = showToday;
     $("btnCapture").onclick = () => showCapture();
     $("btnSettings").onclick = showSettings;
@@ -495,8 +520,9 @@
       $("btnMute").setAttribute("aria-pressed", "true");
     }
     $("btnMic").onclick = () => {
+      primeSpeech();
       if (!recognition) {
-        openPanel("Mic", "Speech recognition not supported in this browser. Type instead.");
+        openPanel("Mic", "Speech recognition not supported here. Type or use keyboard dictation.");
         return;
       }
       if (state.recognizing) {
@@ -504,11 +530,12 @@
         return;
       }
       try { recognition.start(); } catch (e) {
-        openPanel("Mic", "Could not start microphone: " + (e.message || "error"));
+        openPanel("Mic", "Could not start mic: " + (e.message || "error") + ". Type instead.");
       }
     };
     $("commandForm").onsubmit = (e) => {
       e.preventDefault();
+      primeSpeech();
       const text = $("cmdInput").value.trim();
       if (!text) return;
       $("cmdInput").value = "";
@@ -518,7 +545,9 @@
     $("cmdInput").addEventListener("blur", () => {
       if (state.mode === "listening" && !state.recognizing) setOrb("idle");
     });
-    requestAnimationFrame(drawOrb);
+    document.body.addEventListener("touchstart", primeSpeech, { once: true, passive: true });
+    document.body.addEventListener("click", primeSpeech, { once: true });
+    startOrbLoop();
     setOrb("idle");
   });
 })();
