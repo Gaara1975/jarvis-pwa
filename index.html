@@ -25,31 +25,29 @@
     <canvas id="orbCanvas" width="640" height="640" aria-hidden="true"></canvas>
   </div>
   <p class="state-label" id="stateLabel">Standing by</p>
+  <div class="reply" id="reply" hidden></div>
 </main>
+
+<form class="command" id="commandForm">
+  <button type="button" class="icon-btn mic" id="btnMic" aria-label="Microphone" aria-pressed="false">◉</button>
+  <input type="text" id="cmdInput" placeholder="Talk to Jarvis…" autocomplete="off" enterkeyhint="send" aria-label="Message">
+  <button type="submit" class="icon-btn send" aria-label="Send">↑</button>
+</form>
+
+<footer class="bar">
+  <button type="button" class="bar-btn" id="btnMute" aria-pressed="false">Mute</button>
+  <button type="button" class="bar-btn" id="btnSettings">Settings</button>
+</footer>
 
 <section class="panel" id="panel" hidden>
   <div class="panel-inner">
     <div class="panel-head">
-      <span id="panelTitle">Brief</span>
+      <span id="panelTitle">Settings</span>
       <button type="button" class="icon-btn" id="panelClose" aria-label="Dismiss">×</button>
     </div>
     <div class="panel-body" id="panelBody"></div>
   </div>
 </section>
-
-<form class="command" id="commandForm">
-  <button type="button" class="icon-btn mic" id="btnMic" aria-label="Microphone" aria-pressed="false">◉</button>
-  <input type="text" id="cmdInput" placeholder="Tell Jarvis…" autocomplete="off" enterkeyhint="send" aria-label="Command">
-  <button type="submit" class="icon-btn send" aria-label="Send">↑</button>
-</form>
-
-<footer class="bar">
-  <button type="button" class="bar-btn" id="btnBrief">Brief</button>
-  <button type="button" class="bar-btn" id="btnToday">Today</button>
-  <button type="button" class="bar-btn" id="btnCapture">Capture</button>
-  <button type="button" class="bar-btn" id="btnMute" aria-pressed="false">Mute</button>
-  <button type="button" class="bar-btn" id="btnSettings">···</button>
-</footer>
 
 <script src="app.js"></script>
 </body>
