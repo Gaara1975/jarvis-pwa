@@ -4,22 +4,194 @@
   const API_KEY = "jarvis.apiBase";
   const TOKEN_KEY = "jarvis.token";
   const MUTE_KEY = "jarvis.mute";
-  const state = { mute: localStorage.getItem(MUTE_KEY) === "1", busy: false, proposal: null, items: null };
+  const state = {
+    mute: localStorage.getItem(MUTE_KEY) === "1",
+    mode: "idle",
+    proposal: null,
+    items: null,
+    recognizing: false
+  };
+
+  const orb = {
+    t: 0,
+    reduce: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    intensity: 1
+  };
 
   function setOrb(mode) {
-    $("orbSystem").dataset.state = mode || "idle";
-    const labels = { idle: "Standing by", listening: "Listening", thinking: "Thinking", speaking: "Speaking" };
-    $("stateLabel").textContent = labels[mode] || "Standing by";
+    state.mode = mode || "idle";
+    $("orbSystem").dataset.state = state.mode;
+    const labels = {
+      idle: "Standing by",
+      listening: "Listening",
+      thinking: "Thinking",
+      speaking: "Speaking"
+    };
+    $("stateLabel").textContent = labels[state.mode] || "Standing by";
+    orb.intensity = state.mode === "idle" ? 1 : state.mode === "listening" ? 1.25 : state.mode === "thinking" ? 1.45 : 1.6;
+  }
+
+  function drawOrb(ts) {
+    const c = $("orbCanvas");
+    if (!c) return;
+    const ctx = c.getContext("2d");
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const size = c.clientWidth;
+    if (c.width !== size * dpr) {
+      c.width = size * dpr;
+      c.height = size * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    const w = size, h = size, cx = w / 2, cy = h / 2;
+    const t = (ts || 0) * 0.001;
+    orb.t = t;
+    ctx.clearRect(0, 0, w, h);
+
+    const boost = orb.intensity;
+    const pulse = 1 + Math.sin(t * (state.mode === "speaking" ? 6 : 2.2)) * 0.03 * boost;
+
+    const haze = ctx.createRadialGradient(cx, cy, w * 0.08, cx, cy, w * 0.5);
+    haze.addColorStop(0, `rgba(61,255,154,${0.18 * boost})`);
+    haze.addColorStop(0.45, `rgba(61,255,154,${0.06 * boost})`);
+    haze.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = haze;
+    ctx.beginPath();
+    ctx.arc(cx, cy, w * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    const rings = 14;
+    for (let i = 0; i < rings; i++) {
+      const p = i / rings;
+      const baseR = w * (0.14 + p * 0.34) * pulse;
+      const spin = t * (0.15 + p * 0.35) * (i % 2 ? -1 : 1) * (state.mode === "thinking" ? 2.4 : 1);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(spin);
+
+      ctx.beginPath();
+      ctx.strokeStyle = `rgba(61,255,154,${(0.55 - p * 0.35) * boost})`;
+      ctx.lineWidth = 0.8 + (1 - p) * 1.2;
+      ctx.setLineDash(i % 3 === 0 ? [4, 6, 2, 6] : i % 3 === 1 ? [1, 4] : []);
+      ctx.ellipse(0, 0, baseR, baseR * (0.92 + (i % 5) * 0.02), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (i % 2 === 0) {
+        const ticks = 18 + i * 2;
+        for (let k = 0; k < ticks; k++) {
+          const a = (k / ticks) * Math.PI * 2;
+          const x1 = Math.cos(a) * (baseR - 2);
+          const y1 = Math.sin(a) * (baseR - 2);
+          const x2 = Math.cos(a) * (baseR + 3 + (k % 3));
+          const y2 = Math.sin(a) * (baseR + 3 + (k % 3));
+          ctx.beginPath();
+          ctx.strokeStyle = `rgba(154,255,200,${0.25 * boost})`;
+          ctx.lineWidth = 0.7;
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+      }
+
+      if (i % 3 === 1) {
+        ctx.beginPath();
+        ctx.strokeStyle = `rgba(255,255,255,${0.12 * boost})`;
+        ctx.lineWidth = 1.4;
+        ctx.arc(0, 0, baseR * 1.02, spin, spin + 0.9);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(t * 0.08);
+    for (let s = 0; s < 6; s++) {
+      ctx.rotate(Math.PI / 3);
+      ctx.beginPath();
+      ctx.strokeStyle = `rgba(61,255,154,${0.12 * boost})`;
+      ctx.lineWidth = 0.6;
+      ctx.moveTo(w * 0.08, 0);
+      ctx.lineTo(w * 0.42, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    const coreR = w * 0.055 * pulse * (state.mode === "listening" ? 1.15 : 1);
+    const coreGrad = ctx.createRadialGradient(cx - coreR * 0.3, cy - coreR * 0.3, 0, cx, cy, coreR * 2.2);
+    coreGrad.addColorStop(0, "#ffffff");
+    coreGrad.addColorStop(0.25, "#c8ffe0");
+    coreGrad.addColorStop(0.55, "#3dff9a");
+    coreGrad.addColorStop(1, "rgba(0,40,20,0)");
+    ctx.beginPath();
+    ctx.fillStyle = coreGrad;
+    ctx.arc(cx, cy, coreR * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.fillStyle = "#eafff4";
+    ctx.shadowColor = "#3dff9a";
+    ctx.shadowBlur = 22 * boost;
+    ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    const pr = w * 0.1 * pulse;
+    for (let i = 0; i < 12; i++) {
+      const a = t * 1.8 + (i / 12) * Math.PI * 2;
+      const px = cx + Math.cos(a) * pr;
+      const py = cy + Math.sin(a) * pr * 0.7;
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(154,255,200,${0.7 * boost})`;
+      ctx.arc(px, py, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (!orb.reduce) requestAnimationFrame(drawOrb);
   }
 
   function speak(text) {
     if (state.mute || !text || !window.speechSynthesis) return;
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(String(text).slice(0, 400));
+    const u = new SpeechSynthesisUtterance(String(text).slice(0, 500));
     u.rate = 1.02;
     u.onstart = () => setOrb("speaking");
     u.onend = () => setOrb("idle");
+    u.onerror = () => setOrb("idle");
     window.speechSynthesis.speak(u);
+  }
+
+  let recognition = null;
+  function setupMic() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return null;
+    const r = new SR();
+    r.lang = "en-US";
+    r.interimResults = false;
+    r.continuous = false;
+    r.onstart = () => {
+      state.recognizing = true;
+      $("btnMic").setAttribute("aria-pressed", "true");
+      setOrb("listening");
+    };
+    r.onend = () => {
+      state.recognizing = false;
+      $("btnMic").setAttribute("aria-pressed", "false");
+      if (state.mode === "listening") setOrb("idle");
+    };
+    r.onerror = () => {
+      state.recognizing = false;
+      $("btnMic").setAttribute("aria-pressed", "false");
+      setOrb("idle");
+    };
+    r.onresult = (ev) => {
+      const text = (ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript) || "";
+      if (text) {
+        $("cmdInput").value = text;
+        handleCommand(text);
+      }
+    };
+    return r;
   }
 
   function config() {
@@ -52,23 +224,23 @@
       let data = {};
       try { data = raw ? JSON.parse(raw) : {}; } catch {}
       if (!res.ok) {
-        const map = { 401: "Token rejected.", 404: "Not found.", 409: "Already answered.", 503: "Server waking — retry shortly." };
+        const map = { 401: "Token rejected.", 404: "Not found.", 409: "Already answered.", 503: "Server waking — retry." };
         throw new Error(map[res.status] || ("Error " + res.status));
       }
       return data;
     } catch (e) {
-      if (e.name === "AbortError") throw new Error("Timed out — server may be cold-starting.");
+      if (e.name === "AbortError") throw new Error("Timed out — cold start?");
       if (e instanceof TypeError) throw new Error("Network/CORS error.");
       throw e;
     } finally { clearTimeout(t); }
   }
 
-  function openPanel(title, htmlOrNode) {
+  function openPanel(title, nodeOrText) {
     $("panelTitle").textContent = title;
     const body = $("panelBody");
     body.replaceChildren();
-    if (typeof htmlOrNode === "string") body.textContent = htmlOrNode;
-    else if (htmlOrNode) body.append(htmlOrNode);
+    if (typeof nodeOrText === "string") body.textContent = nodeOrText;
+    else if (nodeOrText) body.append(nodeOrText);
     $("panel").hidden = false;
   }
   function closePanel() { $("panel").hidden = true; }
@@ -88,10 +260,10 @@
       const wrap = el("div");
       wrap.append(el("div", "", d.spoken || "No spoken brief."));
       if (d.yesterday) {
-        wrap.append(el("div", "item"));
-        const i = wrap.lastChild;
+        const i = el("div", "item");
         i.append(el("div", "", "Yesterday"));
         i.append(el("div", "meta", d.yesterday));
+        wrap.append(i);
       }
       openPanel("Brief", wrap);
       speak(d.spoken || "Brief ready.");
@@ -126,27 +298,26 @@
         list.forEach((item) => {
           const row = el("div", "item");
           row.append(el("div", "", item.title || "Untitled"));
-          const meta = [label, item.area, item.due_at ? new Date(item.due_at).toLocaleString() : null, item.amount_ngn != null ? "₦" + item.amount_ngn : null]
-            .filter(Boolean).join(" · ");
-          row.append(el("div", "meta", meta));
+          row.append(el("div", "meta", [label, item.area, item.due_at ? new Date(item.due_at).toLocaleString() : null].filter(Boolean).join(" · ")));
           wrap.append(row);
         });
       });
-      if (!any) wrap.append(el("div", "empty", "No items yet. Use Capture."));
+      if (!any) wrap.append(el("div", "empty", "No items yet."));
       openPanel("Today", wrap);
       setOrb("idle");
     } catch (e) {
-      openPanel("Today", e.message + " — retry via Today button.");
+      openPanel("Today", e.message);
       setOrb("idle");
     }
   }
 
-  function showCapture() {
+  function showCapture(seed) {
     const wrap = el("div");
     const ta = document.createElement("textarea");
     ta.id = "capText";
-    ta.placeholder = "Tell Jarvis a commitment, expense, or note…";
+    ta.placeholder = "Commitment, expense, or note…";
     ta.maxLength = 2000;
+    if (seed) ta.value = seed;
     wrap.append(ta);
     const row = el("div", "row");
     const go = el("button", "btn primary", "Review");
@@ -184,12 +355,12 @@
     function field(label, id, value, type) {
       wrap.append(el("label", "", label));
       let input;
-      if (type === "select-kind") {
+      if (type === "kind") {
         input = document.createElement("select");
         ["task","event","expense","goal","shopping","fact"].forEach((k) => {
           const o = document.createElement("option"); o.value = k; o.textContent = k; if (k === value) o.selected = true; input.append(o);
         });
-      } else if (type === "select-area") {
+      } else if (type === "area") {
         input = document.createElement("select");
         ["study","football","relationships","finance","shopping","meals","routines","general"].forEach((k) => {
           const o = document.createElement("option"); o.value = k; o.textContent = k; if (k === value) o.selected = true; input.append(o);
@@ -203,21 +374,20 @@
       wrap.append(input);
     }
     field("Title", "pTitle", p.title);
-    field("Kind", "pKind", p.kind || "task", "select-kind");
-    field("Area", "pArea", p.area || "general", "select-area");
+    field("Kind", "pKind", p.kind || "task", "kind");
+    field("Area", "pArea", p.area || "general", "area");
     field("Notes", "pNotes", p.notes || "", "ta");
     field("Due (ISO)", "pDue", p.due_at || "");
     field("Amount ₦", "pAmt", p.amount_ngn != null ? String(p.amount_ngn) : "");
     const row = el("div", "row");
     const cancel = el("button", "btn", "Cancel");
     cancel.type = "button";
-    cancel.onclick = () => { state.proposal = null; showCapture(); };
+    cancel.onclick = () => showCapture();
     const ok = el("button", "btn primary", "Confirm & save");
     ok.type = "button";
     ok.onclick = () => confirmItem(ok);
     row.append(cancel, ok);
     wrap.append(row);
-    wrap.append(el("div", "meta", "Confirm writes via POST /jarvis/items."));
   }
 
   async function confirmItem(btn) {
@@ -241,8 +411,7 @@
       };
       if (!body.title) throw new Error("Title required.");
       await request("/jarvis/items", { method: "POST", body });
-      state.proposal = null;
-      openPanel("Saved", "Item stored. Open Today to see it.");
+      openPanel("Saved", "Item stored.");
       speak("Saved.");
       setOrb("idle");
     } catch (e) {
@@ -255,12 +424,12 @@
     const wrap = el("div");
     wrap.append(el("label", "", "API base URL"));
     const base = document.createElement("input");
-    base.id = "setBase"; base.value = localStorage.getItem(API_KEY) || "";
-    base.placeholder = "https://jarvis-api-0zb8.onrender.com";
+    base.value = localStorage.getItem(API_KEY) || "";
+    base.placeholder = "https://…";
     wrap.append(base);
     wrap.append(el("label", "", "X-Jarvis-Token"));
     const tok = document.createElement("input");
-    tok.id = "setTok"; tok.type = "password"; tok.placeholder = "token";
+    tok.type = "password";
     wrap.append(tok);
     const row = el("div", "row");
     const save = el("button", "btn primary", "Save");
@@ -273,75 +442,65 @@
         localStorage.setItem(TOKEN_KEY, tok.value.trim());
         openPanel("Settings", "Saved on this device.");
       } catch (e) {
-        openPanel("Settings", e.message || "Invalid settings.");
+        openPanel("Settings", e.message || "Invalid.");
       }
     };
     row.append(save);
     wrap.append(row);
-    wrap.append(el("div", "meta", "Token stays in localStorage only."));
     openPanel("Settings", wrap);
   }
 
-  function drawCanvas() {
-    const c = $("orbCanvas");
-    if (!c || !c.getContext) return;
-    const ctx = c.getContext("2d");
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let frame;
-    const paint = (t) => {
-      const w = c.width, h = c.height, cx = w/2, cy = h/2;
-      ctx.clearRect(0, 0, w, h);
-      const pulse = 1 + Math.sin(t / 900) * 0.02;
-      for (let i = 0; i < 3; i++) {
-        ctx.beginPath();
-        ctx.strokeStyle = `rgba(255,154,46,${0.12 - i * 0.03})`;
-        ctx.lineWidth = 1;
-        const r = (Math.min(w,h) * 0.38 * pulse) * (1 + i * 0.08);
-        ctx.ellipse(cx, cy, r, r * 0.55, t/4000 + i, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      if (!reduce) frame = requestAnimationFrame(paint);
-    };
-    frame = requestAnimationFrame(paint);
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) cancelAnimationFrame(frame);
-      else if (!reduce) frame = requestAnimationFrame(paint);
-    });
+  function handleCommand(text) {
+    showCapture(text);
+    setTimeout(() => {
+      const ta = $("capText");
+      if (ta) startCapture(ta, $("panelBody"));
+    }, 40);
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    recognition = setupMic();
     $("panelClose").onclick = closePanel;
     $("btnBrief").onclick = showBrief;
     $("btnToday").onclick = showToday;
-    $("btnCapture").onclick = showCapture;
+    $("btnCapture").onclick = () => showCapture();
     $("btnSettings").onclick = showSettings;
     $("btnMute").onclick = () => {
       state.mute = !state.mute;
       localStorage.setItem(MUTE_KEY, state.mute ? "1" : "0");
       $("btnMute").setAttribute("aria-pressed", state.mute ? "true" : "false");
       $("btnMute").textContent = state.mute ? "Unmute" : "Mute";
-      if (state.mute) window.speechSynthesis && window.speechSynthesis.cancel();
+      if (state.mute && window.speechSynthesis) window.speechSynthesis.cancel();
     };
     if (state.mute) {
       $("btnMute").textContent = "Unmute";
       $("btnMute").setAttribute("aria-pressed", "true");
     }
+    $("btnMic").onclick = () => {
+      if (!recognition) {
+        openPanel("Mic", "Speech recognition not supported in this browser. Type instead.");
+        return;
+      }
+      if (state.recognizing) {
+        try { recognition.stop(); } catch {}
+        return;
+      }
+      try { recognition.start(); } catch (e) {
+        openPanel("Mic", "Could not start microphone: " + (e.message || "error"));
+      }
+    };
     $("commandForm").onsubmit = (e) => {
       e.preventDefault();
       const text = $("cmdInput").value.trim();
       if (!text) return;
       $("cmdInput").value = "";
-      showCapture();
-      setTimeout(() => {
-        const ta = $("capText");
-        if (ta) { ta.value = text; startCapture(ta, $("panelBody")); }
-      }, 50);
+      handleCommand(text);
     };
-    $("cmdInput").addEventListener("focus", () => setOrb("listening"));
+    $("cmdInput").addEventListener("focus", () => { if (!state.recognizing) setOrb("listening"); });
     $("cmdInput").addEventListener("blur", () => {
-      if ($("orbSystem").dataset.state === "listening") setOrb("idle");
+      if (state.mode === "listening" && !state.recognizing) setOrb("idle");
     });
-    drawCanvas();
+    requestAnimationFrame(drawOrb);
     setOrb("idle");
   });
 })();
