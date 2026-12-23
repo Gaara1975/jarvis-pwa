@@ -3,175 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#06080f">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Jarvis">
 <title>JARVIS</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div class="ambient" aria-hidden="true">
-  <div class="ambient-orb a1"></div>
-  <div class="ambient-orb a2"></div>
-  <div class="spiral-ring s1"></div>
-  <div class="spiral-ring s2"></div>
+<div class="hud-frame" aria-hidden="true">
+  <span class="bracket tl"></span><span class="bracket tr"></span>
+  <span class="bracket bl"></span><span class="bracket br"></span>
 </div>
 
-<div class="app">
-  <div class="panel active" id="panel-home">
-    <header class="glass-header">
-      <div>
-        <div class="brand">JARVIS</div>
-        <div class="status"><span class="orb-dot" id="dot"></span><span id="statusText">Online</span></div>
-      </div>
-      <div class="header-right">
-        <div class="clock" id="clock">--:--</div>
-        <div class="date" id="date"></div>
-      </div>
-    </header>
-
-    <div class="home-scroll">
-      <section class="hero glass">
-        <div class="ascii-loader" id="asciiLoader" aria-hidden="true">·</div>
-        <div class="hero-title" id="heroTitle">Good afternoon</div>
-        <div class="hero-sub" id="phase">Standing by</div>
-        <p class="hero-spoken" id="spokenBrief">Connect your API in Settings to load today’s briefing.</p>
-      </section>
-
-      <section class="section">
-        <div class="section-label">Life areas</div>
-        <div class="area-grid" id="areaGrid">
-          <button class="area-card glass" data-area="study"><span class="area-icon">◈</span><span class="area-name">Study</span><span class="area-meta" id="meta-study">—</span></button>
-          <button class="area-card glass" data-area="football"><span class="area-icon">◎</span><span class="area-name">Football</span><span class="area-meta" id="meta-football">—</span></button>
-          <button class="area-card glass" data-area="relationships"><span class="area-icon">◇</span><span class="area-name">People</span><span class="area-meta" id="meta-relationships">—</span></button>
-          <button class="area-card glass" data-area="finance"><span class="area-icon">⬡</span><span class="area-name">Finance</span><span class="area-meta" id="meta-finance">—</span></button>
-          <button class="area-card glass" data-area="shopping"><span class="area-icon">▣</span><span class="area-name">Shopping</span><span class="area-meta" id="meta-shopping">—</span></button>
-          <button class="area-card glass" data-area="meals"><span class="area-icon">◉</span><span class="area-name">Meals</span><span class="area-meta" id="meta-meals">—</span></button>
-        </div>
-      </section>
-
-      <section class="section">
-        <div class="section-label">Today</div>
-        <div id="todayList" class="stack">
-          <div class="glass empty-card">No events or tasks yet. Capture something below, or connect the API.</div>
-        </div>
-      </section>
-
-      <section class="section">
-        <div class="section-label">Capture</div>
-        <div class="glass capture-box">
-          <textarea id="captureInput" maxlength="2000" rows="3" placeholder="Tell Jarvis a commitment, expense, or note…" aria-label="Capture note"></textarea>
-          <div class="capture-actions">
-            <button type="button" class="btn-ghost" id="captureClear">Clear</button>
-            <button type="button" class="btn-primary" id="captureSubmit">Review capture</button>
-          </div>
-          <p class="hint" id="captureHint">Uses POST /jarvis/capture — nothing is saved until you confirm.</p>
-          <div id="proposalBox" class="proposal-box" hidden>
-            <div class="section-label">Review before saving</div>
-            <label>Title</label>
-            <input id="propTitle" type="text" maxlength="200">
-            <label>Kind</label>
-            <select id="propKind">
-              <option value="task">task</option>
-              <option value="event">event</option>
-              <option value="expense">expense</option>
-              <option value="goal">goal</option>
-              <option value="shopping">shopping</option>
-              <option value="fact">fact</option>
-            </select>
-            <label>Area</label>
-            <select id="propArea">
-              <option value="study">study</option>
-              <option value="football">football</option>
-              <option value="relationships">relationships</option>
-              <option value="finance">finance</option>
-              <option value="shopping">shopping</option>
-              <option value="meals">meals</option>
-              <option value="routines">routines</option>
-              <option value="general">general</option>
-            </select>
-            <label>Notes</label>
-            <textarea id="propNotes" rows="2" maxlength="2000"></textarea>
-            <label>Due (ISO optional)</label>
-            <input id="propDue" type="text" placeholder="2026-12-22T18:00:00+01:00">
-            <label>Amount ₦ (optional)</label>
-            <input id="propAmount" type="text" inputmode="decimal" placeholder="5000">
-            <div class="capture-actions" style="margin-top:10px">
-              <button type="button" class="btn-ghost" id="propCancel">Cancel</button>
-              <button type="button" class="btn-primary" id="propConfirm">Confirm &amp; save</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="section">
-        <div class="section-label">Brief cards</div>
-        <div id="briefCards" class="stack"></div>
-      </section>
-    </div>
+<main class="stage">
+  <div class="orb-system" id="orbSystem" data-state="idle">
+    <div class="ring r1"></div>
+    <div class="ring r2"></div>
+    <div class="ring r3"></div>
+    <div class="ring r4"></div>
+    <div class="core" id="core"></div>
+    <canvas id="orbCanvas" width="400" height="400" aria-hidden="true"></canvas>
   </div>
+  <p class="state-label" id="stateLabel">Standing by</p>
+</main>
 
-  <div class="panel" id="panel-memory">
-    <div class="panel-body">
-      <h2 class="panel-title">Memory</h2>
-      <p class="hint">What Jarvis remembers — from your notes and API memory only.</p>
-      <div id="memoryList" class="stack">
-        <div class="glass empty-card">No memory entries yet.</div>
-      </div>
+<section class="panel" id="panel" hidden>
+  <div class="panel-inner">
+    <div class="panel-head">
+      <span id="panelTitle">Brief</span>
+      <button type="button" class="icon-btn" id="panelClose" aria-label="Dismiss">×</button>
     </div>
+    <div class="panel-body" id="panelBody"></div>
   </div>
+</section>
 
-  <div class="panel" id="panel-approve">
-    <div class="panel-body">
-      <h2 class="panel-title">Approvals</h2>
-      <p class="hint">Record-only in v1. Approve does not execute external actions.</p>
-      <div id="approvalList" class="stack">
-        <div class="glass empty-card">No pending approvals.</div>
-      </div>
-    </div>
-  </div>
+<form class="command" id="commandForm">
+  <input type="text" id="cmdInput" placeholder="Speak to Jarvis…" autocomplete="off" enterkeyhint="send" aria-label="Command">
+  <button type="submit" class="icon-btn send" aria-label="Send">↑</button>
+</form>
 
-  <div class="panel" id="panel-settings">
-    <div class="panel-body">
-      <h2 class="panel-title">Settings</h2>
-      <div class="glass field-card">
-        <label for="apiBase">API base URL</label>
-        <input id="apiBase" type="url" placeholder="https://jarvis-api-0zb8.onrender.com" autocomplete="off">
-        <label for="apiToken">X-Jarvis-Token</label>
-        <input id="apiToken" type="password" placeholder="token stored only on this device" autocomplete="off">
-        <button type="button" class="btn-primary" id="saveSettings">Save &amp; connect</button>
-        <p class="hint" id="connStatus">Token stays in localStorage. Never committed.</p>
-      </div>
-      <div class="glass field-card">
-        <button type="button" class="btn-ghost" id="refreshBrief">Refresh briefing</button>
-      </div>
-    </div>
-  </div>
+<footer class="bar">
+  <button type="button" class="bar-btn" id="btnBrief">Brief</button>
+  <button type="button" class="bar-btn" id="btnToday">Today</button>
+  <button type="button" class="bar-btn" id="btnCapture">Capture</button>
+  <button type="button" class="bar-btn" id="btnMute" aria-pressed="false">Mute</button>
+  <button type="button" class="bar-btn" id="btnSettings">···</button>
+</footer>
 
-  <nav class="tabs glass-tabs">
-    <button class="tab active" data-panel="home" aria-label="Home">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-10.5z"/></svg>
-      Today
-    </button>
-    <button class="tab" data-panel="memory" aria-label="Memory">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z"/><path d="M8 11h8M8 15h5"/></svg>
-      Memory
-    </button>
-    <button class="tab" data-panel="approve" aria-label="Approvals">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
-      Approve
-    </button>
-    <button class="tab" data-panel="settings" aria-label="Settings">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-      Settings
-    </button>
-  </nav>
-</div>
 <script src="app.js"></script>
 </body>
 </html>
