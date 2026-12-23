@@ -30,3 +30,8 @@ Open `http://127.0.0.1:8765`. For real API use, configure HTTPS and correct API 
 
 ## Troubleshooting
 A free API host may sleep. If the first request times out, wait about a minute and tap Refresh. A 401 means the token is wrong; network/CORS errors require checking the API URL and server CORS allow-list.
+
+
+## Morning briefing
+
+When the API URL and Jarvis token are configured, the PWA requests `GET /jarvis` on launch, displays the returned `spoken` briefing, and reads it aloud when browser speech is available. The briefing is built from saved tasks and events, recent completions, and pending approvals. Email and calendar details only appear after those sources are integrated; the PWA never fabricates them.
