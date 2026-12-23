@@ -336,6 +336,14 @@
     return n;
   }
 
+
+  function urlBase64ToUint8Array(value) {
+    const padding = "=".repeat((4 - value.length % 4) % 4);
+    const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = atob(base64);
+    return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+  }
+
   function showSettings() {
     const wrap = el("div");
     wrap.append(el("label", "", "API base URL"));
@@ -369,6 +377,69 @@
     };
     row.append(save);
     wrap.append(row);
+
+    wrap.append(el("label", "", "Notifications"));
+    const pushStatus = el("div", "", "Not enabled");
+    pushStatus.style.color = "var(--muted)";
+    pushStatus.style.fontSize = "12px";
+    wrap.append(pushStatus);
+    const pushRow = el("div", "row");
+    const enablePush = el("button", "btn primary", "Enable notifications");
+    enablePush.type = "button";
+    const testPush = el("button", "btn", "Send test");
+    testPush.type = "button";
+    testPush.hidden = true;
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+      enablePush.disabled = true;
+      pushStatus.textContent = "Push notifications are not supported in this browser.";
+    } else if (/iPhone|iPad|iPod/i.test(navigator.userAgent) && !standalone) {
+      pushStatus.textContent = "Add Jarvis to your Home Screen first. Then enable notifications here.";
+    } else if (Notification.permission === "denied") {
+      enablePush.disabled = true;
+      pushStatus.textContent = "Notifications are blocked. Allow them in iPhone Settings.";
+    } else if (Notification.permission === "granted") {
+      pushStatus.textContent = "Permission granted. Connect this device.";
+    }
+    enablePush.onclick = async () => {
+      enablePush.disabled = true;
+      pushStatus.textContent = "Connecting…";
+      try {
+        if (/iPhone|iPad|iPod/i.test(navigator.userAgent) &&
+            !(window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true)) {
+          throw new Error("Add Jarvis to your Home Screen before enabling notifications.");
+        }
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") throw new Error("Notification permission was not granted.");
+        const registration = await navigator.serviceWorker.register("./sw.js");
+        await navigator.serviceWorker.ready;
+        const pushConfig = await request("/jarvis/push/config");
+        const subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(pushConfig.public_key)
+        });
+        await request("/jarvis/push/subscribe", {
+          method: "POST", body: { subscription: subscription.toJSON() }
+        });
+        pushStatus.textContent = "This device is connected.";
+        testPush.hidden = false;
+      } catch (e) {
+        pushStatus.textContent = e.message || "Could not enable notifications.";
+        enablePush.disabled = false;
+      }
+    };
+    testPush.onclick = async () => {
+      testPush.disabled = true;
+      pushStatus.textContent = "Sending test…";
+      try {
+        const result = await request("/jarvis/push/test", { method: "POST", body: {} });
+        pushStatus.textContent = result.delivered > 0 ? "Test notification sent." : "No device accepted the test.";
+      } catch (e) {
+        pushStatus.textContent = e.message || "Test failed.";
+      } finally { testPush.disabled = false; }
+    };
+    pushRow.append(enablePush, testPush);
+    wrap.append(pushRow);
     openPanel("Settings", wrap);
   }
 
