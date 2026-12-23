@@ -449,7 +449,7 @@
         }
         const token = tok.value.trim() || localStorage.getItem(TOKEN_KEY) || "";
         if (!token) throw new Error("Enter your private API token.");
-        localStorage.setItem(API_KEY, u.href.replace(/\\/+$/, ""));
+        localStorage.setItem(API_KEY, u.href.replace(/\/+$/, ""));
         localStorage.setItem(TOKEN_KEY, token);
         const result = await request("/jarvis/items");
         const todayCount = Array.isArray(result.today) ? result.today.length : 0;
