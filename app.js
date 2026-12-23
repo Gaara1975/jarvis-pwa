@@ -375,7 +375,7 @@
     tok.type = "password";
     wrap.append(tok);
     const row = el("div", "row");
-    const save = el("button", "btn primary", "Save & test");
+    const save = el("button", "btn primary", "Save");
     save.type = "button";
     save.onclick = async () => {
       try {
@@ -383,13 +383,7 @@
         if (!tok.value.trim()) throw new Error("Token required");
         localStorage.setItem(API_KEY, u.href.replace(/\/+$/, ""));
         localStorage.setItem(TOKEN_KEY, tok.value.trim());
-        openPanel("Settings", "Saved. Testing reachability…");
-        try {
-          await request("/");
-          openPanel("Settings", "Saved. API reachable.");
-        } catch (e) {
-          openPanel("Settings", "Saved on device. Reachability: " + e.message);
-        }
+        openPanel("Settings", "Settings saved.");
       } catch (e) {
         openPanel("Settings", e.message || "Invalid.");
       }
@@ -405,9 +399,6 @@
     const pushRow = el("div", "row");
     const enablePush = el("button", "btn primary", "Enable notifications");
     enablePush.type = "button";
-    const testPush = el("button", "btn", "Send test");
-    testPush.type = "button";
-    testPush.hidden = true;
     const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
       enablePush.disabled = true;
@@ -428,7 +419,6 @@
             pushStatus.textContent = "This device is connected.";
             enablePush.textContent = "Notifications enabled";
             enablePush.disabled = true;
-            testPush.hidden = false;
           }
         })
         .catch(() => {});
@@ -456,23 +446,12 @@
         pushStatus.textContent = "This device is connected.";
         enablePush.textContent = "Notifications enabled";
         enablePush.disabled = true;
-        testPush.hidden = false;
       } catch (e) {
         pushStatus.textContent = e.message || "Could not enable notifications.";
         enablePush.disabled = false;
       }
     };
-    testPush.onclick = async () => {
-      testPush.disabled = true;
-      pushStatus.textContent = "Sending test…";
-      try {
-        const result = await request("/jarvis/push/test", { method: "POST", body: {} });
-        pushStatus.textContent = result.delivered > 0 ? "Test notification sent." : "No device accepted the test.";
-      } catch (e) {
-        pushStatus.textContent = e.message || "Test failed.";
-      } finally { testPush.disabled = false; }
-    };
-    pushRow.append(enablePush, testPush);
+    pushRow.append(enablePush);
     wrap.append(pushRow);
     openPanel("Settings", wrap);
   }
