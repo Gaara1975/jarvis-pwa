@@ -425,28 +425,46 @@
     wrap.append(el("label", "", "API base URL"));
     const base = document.createElement("input");
     base.value = localStorage.getItem(API_KEY) || "";
-    base.placeholder = "https://…";
+    base.placeholder = "https://your-jarvis-api.onrender.com";
     wrap.append(base);
     wrap.append(el("label", "", "X-Jarvis-Token"));
     const tok = document.createElement("input");
     tok.type = "password";
+    tok.autocomplete = "new-password";
+    tok.placeholder = localStorage.getItem(TOKEN_KEY) ? "Saved token (enter again to replace)" : "Paste your private token";
     wrap.append(tok);
+
+    const status = el("div", "meta", "Connection not tested.");
+    status.style.marginTop = "10px";
     const row = el("div", "row");
-    const save = el("button", "btn primary", "Save");
+    const save = el("button", "btn primary", "Save & test");
     save.type = "button";
-    save.onclick = () => {
+    save.onclick = async () => {
+      save.disabled = true;
+      status.textContent = "Checking API connection…";
       try {
         const u = new URL(base.value.trim());
-        if (!tok.value.trim()) throw new Error("Token required");
+        if (u.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(u.hostname)) {
+          throw new Error("Use an HTTPS API URL.");
+        }
+        const token = tok.value.trim() || localStorage.getItem(TOKEN_KEY) || "";
+        if (!token) throw new Error("Enter your private API token.");
         localStorage.setItem(API_KEY, u.href.replace(/\/+$/, ""));
-        localStorage.setItem(TOKEN_KEY, tok.value.trim());
-        openPanel("Settings", "Saved on this device.");
+        localStorage.setItem(TOKEN_KEY, token);
+        const result = await request("/jarvis/items");
+        const todayCount = Array.isArray(result.today) ? result.today.length : 0;
+        const upcomingCount = Array.isArray(result.upcoming) ? result.upcoming.length : 0;
+        const unscheduledCount = Array.isArray(result.unscheduled) ? result.unscheduled.length : 0;
+        status.textContent = "Connected. " + (todayCount + upcomingCount + unscheduledCount) + " open items received.";
+        openPanel("Settings", wrap);
       } catch (e) {
-        openPanel("Settings", e.message || "Invalid.");
+        status.textContent = "Connection failed: " + e.message;
+      } finally {
+        save.disabled = false;
       }
     };
     row.append(save);
-    wrap.append(row);
+    wrap.append(row, status);
     openPanel("Settings", wrap);
   }
 
