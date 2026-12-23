@@ -126,7 +126,7 @@
   }
 
   function speak(text) {
-    if (state.mute || !text || !window.speechSynthesis) return;
+    if (state.mute || !text || !window.speechSynthesis) { setOrb("idle"); return; }
     window.speechSynthesis.cancel();
     const parts = String(text).match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [String(text)];
     let i = 0;
@@ -224,6 +224,27 @@
     const el = $("reply");
     el.hidden = false;
     el.textContent = text;
+  }
+
+  async function loadMorningBriefing() {
+    if (!localStorage.getItem(API_KEY) || !localStorage.getItem(TOKEN_KEY)) return;
+    setOrb("thinking");
+    try {
+      const data = await request("/jarvis");
+      if (state.busy) return;
+      const brief = data && typeof data.spoken === "string" ? data.spoken.trim() : "";
+      if (brief) {
+        showReply(brief);
+        speak(brief);
+      } else {
+        setOrb("idle");
+      }
+    } catch (e) {
+      if (!state.busy) {
+        showReply("I couldn't load your morning briefing. " + (e.message || "Please try again."));
+        setOrb("idle");
+      }
+    }
   }
 
   async function sendChat(message) {
@@ -352,5 +373,6 @@
     document.body.addEventListener("click", primeSpeech, { once: true });
     startOrbLoop();
     setOrb("idle");
+    loadMorningBriefing();
   });
 })();
