@@ -1,6 +1,6 @@
-const CACHE = "jarvis-shell-v9";
+const CACHE = "jarvis-shell-v10";
 const ASSETS = [
-  "./", "./index.html", "./app.css?v=20261223c", "./app.js?v=20261223c", "./manifest.json",
+  "./", "./index.html", "./app.css?v=20261223d", "./app.js?v=20261223d", "./manifest.json",
   "./icon.svg", "./apple-touch-icon.png", "./icon-192.png"
 ];
 

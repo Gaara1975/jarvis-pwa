@@ -125,18 +125,36 @@
     state.speechPrimed = true;
   }
 
-  function femaleVoice() {
-    const voices = window.speechSynthesis.getVoices();
+  async function butlerVoice() {
+    const synth = window.speechSynthesis;
+    let voices = synth.getVoices();
+    if (!voices.length) {
+      await new Promise((resolve) => {
+        let timer = 0;
+        const finish = () => {
+          window.clearTimeout(timer);
+          synth.removeEventListener("voiceschanged", finish);
+          resolve();
+        };
+        synth.addEventListener("voiceschanged", finish, { once: true });
+        timer = window.setTimeout(finish, 1200);
+      });
+      voices = synth.getVoices();
+    }
     const english = voices.filter((voice) => /^en(?:-|$)/i.test(voice.lang));
-    const femaleNames = /female|samantha|victoria|zira|hazel|susan|karen|moira|tessa|fiona|sonia|jenny|aria|ava|libby|maisie|serena|natasha|emily|olivia/i;
     const british = english.filter((voice) => /^en-GB/i.test(voice.lang));
-    return british.find((voice) => femaleNames.test(voice.name)) ||
-      english.find((voice) => femaleNames.test(voice.name)) ||
-      british[0] || english[0] || voices[0] || null;
+    const maleNames = /daniel|arthur|oliver|george|thomas|james|alex|fred|lee|eddy|aaron|gordon/i;
+    const femaleNames = /samantha|victoria|zira|hazel|susan|karen|moira|tessa|fiona|sonia|jenny|aria|ava|libby|maisie|serena|natasha|emily|olivia/i;
+    return british.find((voice) => maleNames.test(voice.name)) ||
+      british.find((voice) => !femaleNames.test(voice.name)) ||
+      english.find((voice) => maleNames.test(voice.name)) ||
+      english.find((voice) => !femaleNames.test(voice.name)) || null;
   }
 
   let typingTimer = 0;
-  function speak(text) {
+  let speechRequest = 0;
+  async function speak(text) {
+    const requestId = ++speechRequest;
     if (typingTimer) clearInterval(typingTimer);
     if (state.mute || !text || !window.speechSynthesis) {
       showReply(text);
@@ -152,15 +170,16 @@
     let target = 0;
     let boundarySeen = false;
     const u = new SpeechSynthesisUtterance(fullText);
-    const voice = femaleVoice();
+    const voice = await butlerVoice();
+    if (requestId !== speechRequest || state.mute) return;
     if (voice) {
       u.voice = voice;
       u.lang = voice.lang;
     } else {
       u.lang = "en-GB";
     }
-    u.rate = 1.0;
-    u.pitch = 1.08;
+    u.rate = 0.90;
+    u.pitch = 0.88;
     u.volume = 1;
     u.onstart = () => {
       setOrb("speaking");
@@ -401,6 +420,19 @@
     } else if (Notification.permission === "granted") {
       pushStatus.textContent = "Permission granted. Connect this device.";
     }
+    if (Notification.permission === "granted") {
+      navigator.serviceWorker.ready
+        .then((registration) => registration.pushManager.getSubscription())
+        .then((subscription) => {
+          if (subscription) {
+            pushStatus.textContent = "This device is connected.";
+            enablePush.textContent = "Notifications enabled";
+            enablePush.disabled = true;
+            testPush.hidden = false;
+          }
+        })
+        .catch(() => {});
+    }
     enablePush.onclick = async () => {
       enablePush.disabled = true;
       pushStatus.textContent = "Connecting…";
@@ -422,6 +454,8 @@
           method: "POST", body: { subscription: subscription.toJSON() }
         });
         pushStatus.textContent = "This device is connected.";
+        enablePush.textContent = "Notifications enabled";
+        enablePush.disabled = true;
         testPush.hidden = false;
       } catch (e) {
         pushStatus.textContent = e.message || "Could not enable notifications.";
