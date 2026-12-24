@@ -1,17 +1,12 @@
-const CACHE = 'jarvis-lux-20261224';
+const CACHE = 'jarvis-lux-20261224c';
 const ASSETS = [
   "./",
   "./index.html",
-  "./app.css?v=20261224lux",
-  "./app.js?v=20261224lux",
+  "./app.css?v=20261224lux3",
+  "./app.js?v=20261224lux3",
   "./manifest.json",
   "./apple-touch-icon.png",
-  "./icon-192.png",
-  "./fonts/CormorantGaramond-Regular.otf",
-  "./fonts/CormorantGaramond-Medium.otf",
-  "./fonts/CormorantGaramond-Italic.otf",
-  "./fonts/Inter-Regular.otf",
-  "./fonts/Inter-Medium.otf"
+  "./icon-192.png"
 ];
 
 self.addEventListener("install", (event) => {
