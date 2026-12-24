@@ -68,7 +68,7 @@
     if (!c) return;
     const ctx = c.getContext("2d");
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const size = c.clientWidth || 240;
+    const size = Math.max(c.clientWidth || 0, c.clientHeight || 0, 160) || 240;
     if (c.width !== size * dpr) {
       c.width = size * dpr;
       c.height = size * dpr;
@@ -77,7 +77,6 @@
     const w = size, cx = w / 2, cy = w / 2;
     const t = ts * 0.001;
     ctx.clearRect(0, 0, w, w);
-    // ~3.5s breathing cycle — noticeable but smooth
     const breath = 1 + Math.sin(t * (2 * Math.PI / 3.5)) * 0.04 * orb.intensity;
     const listenTight = state.mode === "listening" ? 0.92 : 1;
 
@@ -396,43 +395,62 @@
     body.replaceChildren();
     if (typeof node === "string") body.textContent = node;
     else if (node) body.append(node);
-    const backdrop = $("sheetBackdrop");
-    if (backdrop) backdrop.hidden = false;
-    $("sheet").hidden = false;
-    $("sheet").style.transform = "";
-  }
-  function closeSheet() {
     const sheet = $("sheet");
     const backdrop = $("sheetBackdrop");
-    sheet.hidden = true;
-    sheet.style.transform = "";
-    if (backdrop) backdrop.hidden = true;
+    if (sheet) {
+      sheet.style.transform = "";
+      sheet.hidden = false;
+      sheet.classList.add("is-open");
+    }
+    if (backdrop) {
+      backdrop.hidden = false;
+      backdrop.classList.add("is-open");
+      backdrop.setAttribute("aria-hidden", "false");
+    }
+  }
+  function closeSheet(e) {
+    if (e) {
+      try { e.preventDefault(); e.stopPropagation(); } catch (_) {}
+    }
+    const sheet = $("sheet");
+    const backdrop = $("sheetBackdrop");
+    if (sheet) {
+      sheet.classList.remove("is-open");
+      sheet.hidden = true;
+      sheet.style.transform = "";
+    }
+    if (backdrop) {
+      backdrop.classList.remove("is-open");
+      backdrop.hidden = true;
+      backdrop.setAttribute("aria-hidden", "true");
+    }
   }
 
   function setupSheetGestures() {
     const sheet = $("sheet");
     const backdrop = $("sheetBackdrop");
+    const closeBtn = $("sheetClose");
+    if (closeBtn) {
+      closeBtn.onclick = closeSheet;
+      closeBtn.addEventListener("touchend", closeSheet, { passive: false });
+    }
     if (backdrop) {
       backdrop.addEventListener("click", closeSheet);
-      backdrop.addEventListener("touchend", (e) => {
-        e.preventDefault();
-        closeSheet();
-      }, { passive: false });
+      backdrop.addEventListener("touchend", closeSheet, { passive: false });
     }
-    let startY = 0;
-    let currentY = 0;
-    let dragging = false;
+    if (!sheet) return;
+    let startY = 0, currentY = 0, dragging = false;
     sheet.addEventListener("touchstart", (e) => {
-      if (!e.touches[0]) return;
-      const target = e.target;
-      if (!target.closest(".sheet-handle") && !target.closest(".sheet-head")) return;
-      startY = e.touches[0].clientY;
-      currentY = startY;
-      dragging = true;
+      const t = e.touches && e.touches[0];
+      if (!t) return;
+      if (!e.target.closest(".sheet-handle") && !e.target.closest(".sheet-head")) return;
+      startY = t.clientY; currentY = startY; dragging = true;
     }, { passive: true });
     sheet.addEventListener("touchmove", (e) => {
-      if (!dragging || !e.touches[0]) return;
-      currentY = e.touches[0].clientY;
+      if (!dragging) return;
+      const t = e.touches && e.touches[0];
+      if (!t) return;
+      currentY = t.clientY;
       const dy = Math.max(0, currentY - startY);
       sheet.style.transform = "translateY(" + dy + "px)";
       sheet.style.transition = "none";
@@ -441,8 +459,7 @@
       if (!dragging) return;
       dragging = false;
       sheet.style.transition = "";
-      const dy = currentY - startY;
-      if (dy > 80) closeSheet();
+      if (currentY - startY > 70) closeSheet();
       else sheet.style.transform = "";
     });
   }
@@ -540,9 +557,8 @@
     recognition = setupMic();
     updateClock();
     setInterval(updateClock, 15000);
-
-    $("sheetClose").onclick = closeSheet;
     setupSheetGestures();
+
     $("btnBrief").onclick = () => { primeSpeech(); loadBrief(); };
     $("btnSettings").onclick = () => {
       if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = showSettings;
@@ -586,7 +602,7 @@
 
     $("cmdInput").addEventListener("focus", () => {
       if (!state.recognizing && !state.busy) setOrb("listening");
-    };
+    });
     $("cmdInput").addEventListener("blur", () => {
       if (state.mode === "listening" && !state.recognizing) setOrb("idle");
     });
