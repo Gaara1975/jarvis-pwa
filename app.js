@@ -77,7 +77,8 @@
     const w = size, cx = w / 2, cy = w / 2;
     const t = ts * 0.001;
     ctx.clearRect(0, 0, w, w);
-    const breath = 1 + Math.sin(t * (2 * Math.PI / 7)) * 0.025 * orb.intensity;
+    // ~3.5s breathing cycle — noticeable but smooth
+    const breath = 1 + Math.sin(t * (2 * Math.PI / 3.5)) * 0.04 * orb.intensity;
     const listenTight = state.mode === "listening" ? 0.92 : 1;
 
     const haze = ctx.createRadialGradient(cx, cy, w * 0.06, cx, cy, w * 0.48);
@@ -90,14 +91,14 @@
     ctx.fill();
 
     const rings = [
-      { r: 0.38, a: 0.55, gap: 0.22, spin: 0.08 },
-      { r: 0.28, a: 0.35, gap: 0.18, spin: -0.05 },
-      { r: 0.18, a: 0.28, gap: 0.14, spin: 0.03 }
+      { r: 0.38, a: 0.55, gap: 0.22, spin: 0.35 },
+      { r: 0.28, a: 0.35, gap: 0.18, spin: -0.22 },
+      { r: 0.18, a: 0.28, gap: 0.14, spin: 0.15 }
     ];
     rings.forEach((ring, i) => {
       const radius = w * ring.r * breath * listenTight;
       let start = orb.reduce ? -Math.PI * 0.15 : t * ring.spin - Math.PI * 0.15;
-      if (state.mode === "thinking" && i === 0) start = t * 0.6;
+      if (state.mode === "thinking" && i === 0) start = t * 1.8;
       const end = start + Math.PI * 2 * (1 - ring.gap);
       ctx.beginPath();
       ctx.strokeStyle = "rgba(244,243,239," + (ring.a * orb.intensity) + ")";
@@ -108,7 +109,7 @@
     });
 
     if (state.mode === "speaking") {
-      const amp = 0.5 + Math.sin(t * 8) * 0.5;
+      const amp = 0.5 + Math.sin(t * 10) * 0.5;
       ctx.beginPath();
       ctx.strokeStyle = "rgba(244,243,239," + (0.18 * amp) + ")";
       ctx.lineWidth = 1;
@@ -395,9 +396,56 @@
     body.replaceChildren();
     if (typeof node === "string") body.textContent = node;
     else if (node) body.append(node);
+    const backdrop = $("sheetBackdrop");
+    if (backdrop) backdrop.hidden = false;
     $("sheet").hidden = false;
+    $("sheet").style.transform = "";
   }
-  function closeSheet() { $("sheet").hidden = true; }
+  function closeSheet() {
+    const sheet = $("sheet");
+    const backdrop = $("sheetBackdrop");
+    sheet.hidden = true;
+    sheet.style.transform = "";
+    if (backdrop) backdrop.hidden = true;
+  }
+
+  function setupSheetGestures() {
+    const sheet = $("sheet");
+    const backdrop = $("sheetBackdrop");
+    if (backdrop) {
+      backdrop.addEventListener("click", closeSheet);
+      backdrop.addEventListener("touchend", (e) => {
+        e.preventDefault();
+        closeSheet();
+      }, { passive: false });
+    }
+    let startY = 0;
+    let currentY = 0;
+    let dragging = false;
+    sheet.addEventListener("touchstart", (e) => {
+      if (!e.touches[0]) return;
+      const target = e.target;
+      if (!target.closest(".sheet-handle") && !target.closest(".sheet-head")) return;
+      startY = e.touches[0].clientY;
+      currentY = startY;
+      dragging = true;
+    }, { passive: true });
+    sheet.addEventListener("touchmove", (e) => {
+      if (!dragging || !e.touches[0]) return;
+      currentY = e.touches[0].clientY;
+      const dy = Math.max(0, currentY - startY);
+      sheet.style.transform = "translateY(" + dy + "px)";
+      sheet.style.transition = "none";
+    }, { passive: true });
+    sheet.addEventListener("touchend", () => {
+      if (!dragging) return;
+      dragging = false;
+      sheet.style.transition = "";
+      const dy = currentY - startY;
+      if (dy > 80) closeSheet();
+      else sheet.style.transform = "";
+    });
+  }
 
   function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -494,6 +542,7 @@
     setInterval(updateClock, 15000);
 
     $("sheetClose").onclick = closeSheet;
+    setupSheetGestures();
     $("btnBrief").onclick = () => { primeSpeech(); loadBrief(); };
     $("btnSettings").onclick = () => {
       if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = showSettings;
@@ -537,7 +586,7 @@
 
     $("cmdInput").addEventListener("focus", () => {
       if (!state.recognizing && !state.busy) setOrb("listening");
-    });
+    };
     $("cmdInput").addEventListener("blur", () => {
       if (state.mode === "listening" && !state.recognizing) setOrb("idle");
     });
