@@ -4,13 +4,18 @@
   const API_KEY = "jarvis.apiBase";
   const TOKEN_KEY = "jarvis.token";
   const MUTE_KEY = "jarvis.mute";
+  const VOICE_KEY = "jarvis.voiceURI";
+  const SIR_KEY = "jarvis.sir";
+
   const state = {
     mute: localStorage.getItem(MUTE_KEY) === "1",
     mode: "idle",
     recognizing: false,
     speechPrimed: false,
     busy: false,
-    replyFadeTimer: 0
+    replyFadeTimer: 0,
+    sir: localStorage.getItem(SIR_KEY) !== "0",
+    voiceURI: localStorage.getItem(VOICE_KEY) || ""
   };
 
   const orb = {
@@ -21,20 +26,34 @@
     visible: true
   };
 
+  function lagosNow() {
+    return new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Lagos" }));
+  }
+  function updateClock() {
+    const d = lagosNow();
+    const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    $("topDate").textContent = days[d.getDay()] + "  " + d.getDate() + "  " + months[d.getMonth()];
+    let h = d.getHours();
+    const m = String(d.getMinutes()).padStart(2, "0");
+    const ampm = h >= 12 ? "PM" : "AM";
+    h = h % 12 || 12;
+    $("topTime").textContent = h + ":" + m + "  " + ampm;
+  }
+
+  function timeGreeting() {
+    const h = lagosNow().getHours();
+    const base = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+    return state.sir ? base + ", sir." : base + ".";
+  }
+
   function setOrb(mode) {
     state.mode = mode || "idle";
     $("orbSystem").dataset.state = state.mode;
-    const labels = {
-      idle: "Standing by",
-      listening: "Listening",
-      thinking: "Thinking",
-      speaking: "Speaking"
-    };
-    $("stateLabel").textContent = labels[state.mode] || "Standing by";
     orb.intensity =
       state.mode === "idle" ? 1 :
-      state.mode === "listening" ? 1.25 :
-      state.mode === "thinking" ? 1.45 : 1.6;
+      state.mode === "listening" ? 1.2 :
+      state.mode === "thinking" ? 1.35 : 1.5;
     if (orb.reduce) drawOrb(performance.now(), true);
   }
 
@@ -49,7 +68,7 @@
     if (!c) return;
     const ctx = c.getContext("2d");
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const size = c.clientWidth || 320;
+    const size = c.clientWidth || 240;
     if (c.width !== size * dpr) {
       c.width = size * dpr;
       c.height = size * dpr;
@@ -58,49 +77,50 @@
     const w = size, cx = w / 2, cy = w / 2;
     const t = ts * 0.001;
     ctx.clearRect(0, 0, w, w);
-    const boost = orb.intensity;
-    const pulse = 1 + Math.sin(t * (state.mode === "speaking" ? 6 : 2.2)) * 0.03 * boost;
+    const breath = 1 + Math.sin(t * (2 * Math.PI / 7)) * 0.025 * orb.intensity;
+    const listenTight = state.mode === "listening" ? 0.92 : 1;
 
-    const haze = ctx.createRadialGradient(cx, cy, w * 0.08, cx, cy, w * 0.5);
-    haze.addColorStop(0, `rgba(61,255,154,${0.18 * boost})`);
-    haze.addColorStop(0.45, `rgba(61,255,154,${0.06 * boost})`);
+    const haze = ctx.createRadialGradient(cx, cy, w * 0.06, cx, cy, w * 0.48);
+    haze.addColorStop(0, "rgba(244,243,239," + (0.14 * orb.intensity) + ")");
+    haze.addColorStop(0.5, "rgba(244,243,239," + (0.04 * orb.intensity) + ")");
     haze.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = haze;
     ctx.beginPath();
-    ctx.arc(cx, cy, w * 0.5, 0, Math.PI * 2);
+    ctx.arc(cx, cy, w * 0.48, 0, Math.PI * 2);
     ctx.fill();
 
-    for (let i = 0; i < 12; i++) {
-      const p = i / 12;
-      const baseR = w * (0.14 + p * 0.34) * pulse;
-      const spin = orb.reduce ? 0 : t * (0.15 + p * 0.35) * (i % 2 ? -1 : 1) * (state.mode === "thinking" ? 2.4 : 1);
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(spin);
+    const rings = [
+      { r: 0.38, a: 0.55, gap: 0.22, spin: 0.08 },
+      { r: 0.28, a: 0.35, gap: 0.18, spin: -0.05 },
+      { r: 0.18, a: 0.28, gap: 0.14, spin: 0.03 }
+    ];
+    rings.forEach((ring, i) => {
+      const radius = w * ring.r * breath * listenTight;
+      let start = orb.reduce ? -Math.PI * 0.15 : t * ring.spin - Math.PI * 0.15;
+      if (state.mode === "thinking" && i === 0) start = t * 0.6;
+      const end = start + Math.PI * 2 * (1 - ring.gap);
       ctx.beginPath();
-      ctx.strokeStyle = `rgba(61,255,154,${(0.55 - p * 0.35) * boost})`;
-      ctx.lineWidth = 0.8 + (1 - p) * 1.2;
-      ctx.setLineDash(i % 3 === 0 ? [4, 6, 2, 6] : i % 3 === 1 ? [1, 4] : []);
-      ctx.ellipse(0, 0, baseR, baseR * (0.92 + (i % 5) * 0.02), 0, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(244,243,239," + (ring.a * orb.intensity) + ")";
+      ctx.lineWidth = 1 + (2 - i) * 0.4;
+      ctx.lineCap = "round";
+      ctx.arc(cx, cy, radius, start, end);
       ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
+    });
+
+    if (state.mode === "speaking") {
+      const amp = 0.5 + Math.sin(t * 8) * 0.5;
+      ctx.beginPath();
+      ctx.strokeStyle = "rgba(244,243,239," + (0.18 * amp) + ")";
+      ctx.lineWidth = 1;
+      ctx.arc(cx, cy, w * 0.42 * breath * (1 + amp * 0.04), 0, Math.PI * 2);
+      ctx.stroke();
     }
 
-    const coreR = w * 0.055 * pulse * (state.mode === "listening" ? 1.15 : 1);
-    const coreGrad = ctx.createRadialGradient(cx - coreR * 0.3, cy - coreR * 0.3, 0, cx, cy, coreR * 2.2);
-    coreGrad.addColorStop(0, "#ffffff");
-    coreGrad.addColorStop(0.25, "#c8ffe0");
-    coreGrad.addColorStop(0.55, "#3dff9a");
-    coreGrad.addColorStop(1, "rgba(0,40,20,0)");
+    const coreR = w * 0.028 * breath;
     ctx.beginPath();
-    ctx.fillStyle = coreGrad;
-    ctx.arc(cx, cy, coreR * 2.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.fillStyle = "#eafff4";
-    ctx.shadowColor = "#3dff9a";
-    ctx.shadowBlur = 22 * boost;
+    ctx.fillStyle = "rgba(244,243,239," + (0.95 * orb.intensity) + ")";
+    ctx.shadowColor = "rgba(244,243,239,0.5)";
+    ctx.shadowBlur = 12 * orb.intensity;
     ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
@@ -118,6 +138,40 @@
     else cancelAnimationFrame(orb.raf);
   });
 
+  function normalizeForSpeech(text) {
+    let s = String(text);
+    s = s.replace(/₦\s*([\d,]+(?:\.\d+)?)/g, (_, n) => {
+      const num = parseFloat(n.replace(/,/g, ""));
+      return numberToWords(num) + " naira";
+    });
+    s = s.replace(/\b(\d+(?:\.\d+)?)\s*k\b/gi, (_, n) => numberToWords(parseFloat(n) * 1000));
+    s = s.replace(/[*_`#]/g, "");
+    s = s.replace(/\s+/g, " ").trim();
+    return s;
+  }
+
+  function numberToWords(n) {
+    if (!isFinite(n)) return String(n);
+    n = Math.round(n);
+    if (n === 0) return "zero";
+    const ones = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+      "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+    const tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+    function under1000(x) {
+      if (x < 20) return ones[x];
+      if (x < 100) return tens[Math.floor(x / 10)] + (x % 10 ? "-" + ones[x % 10] : "");
+      return ones[Math.floor(x / 100)] + " hundred" + (x % 100 ? " and " + under1000(x % 100) : "");
+    }
+    if (n < 0) return "minus " + numberToWords(-n);
+    if (n < 1000) return under1000(n);
+    if (n < 1000000) {
+      const th = Math.floor(n / 1000);
+      const rest = n % 1000;
+      return under1000(th) + " thousand" + (rest ? (rest < 100 ? " and " : " ") + under1000(rest) : "");
+    }
+    return String(n);
+  }
+
   function primeSpeech() {
     if (state.speechPrimed || !window.speechSynthesis) return;
     const u = new SpeechSynthesisUtterance(" ");
@@ -126,10 +180,34 @@
     state.speechPrimed = true;
   }
 
+  function pickVoice() {
+    const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+    if (!voices.length) return null;
+    if (state.voiceURI) {
+      const found = voices.find((v) => v.voiceURI === state.voiceURI);
+      if (found) return found;
+    }
+    const rank = (v) => {
+      let s = 0;
+      const n = (v.name + " " + v.lang).toLowerCase();
+      if (/en-?gb|british|uk/.test(n)) s += 5;
+      if (/en/.test(v.lang)) s += 2;
+      if (/male|daniel|arthur|rishi|oliver|thomas|george/.test(n)) s += 3;
+      if (/enhanced|premium|neural|siri/.test(n)) s += 4;
+      if (v.localService) s += 1;
+      return s;
+    };
+    return voices.slice().sort((a, b) => rank(b) - rank(a))[0] || null;
+  }
+
   function speak(text) {
-    if (state.mute || !text || !window.speechSynthesis) return;
+    if (state.mute || !text || !window.speechSynthesis) {
+      setOrb("idle");
+      return;
+    }
     window.speechSynthesis.cancel();
-    const parts = String(text).match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [String(text)];
+    const spoken = normalizeForSpeech(text);
+    const parts = spoken.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [spoken];
     let i = 0;
     const next = () => {
       if (i >= parts.length) {
@@ -140,7 +218,11 @@
       const chunk = parts[i++].trim();
       if (!chunk) { next(); return; }
       const u = new SpeechSynthesisUtterance(chunk);
-      u.rate = 1.02;
+      const voice = pickVoice();
+      if (voice) { u.voice = voice; u.lang = voice.lang; }
+      else u.lang = "en-GB";
+      u.rate = 0.92;
+      u.pitch = 0.95;
       u.onstart = () => setOrb("speaking");
       u.onend = next;
       u.onerror = next;
@@ -220,7 +302,7 @@
       return data;
     } catch (e) {
       if (e.name === "AbortError") throw new Error("Timed out — cold start?");
-      if (e instanceof TypeError) throw new Error("Network/CORS error.");
+      if (e instanceof TypeError) throw new Error("Network error.");
       throw e;
     } finally { clearTimeout(t); }
   }
@@ -230,6 +312,7 @@
     el.classList.remove("fade-out");
     el.hidden = false;
     el.textContent = text;
+    $("greeting").hidden = true;
   }
 
   function scheduleReplyFade() {
@@ -249,29 +332,35 @@
     }, 12000);
   }
 
-  async function loadMorningBriefing() {
+  async function loadBrief() {
     if (!localStorage.getItem(API_KEY) || !localStorage.getItem(TOKEN_KEY)) {
-      showReply("Set API URL and token in Settings.");
+      openSheet("Brief", briefNode("Set API URL and token in Settings.", ""));
       return;
     }
     setOrb("thinking");
     try {
       const data = await request("/jarvis");
-      const brief = data && typeof data.spoken === "string" ? data.spoken.trim() : "";
-      if (brief) {
-        showReply(brief);
-        scheduleReplyFade();
-        speak(brief);
-      } else {
-        showReply("No briefing available.");
-        setOrb("idle");
-        scheduleReplyFade();
-      }
-    } catch (e) {
-      showReply(e.message || "Could not load briefing.");
+      const spoken = data && typeof data.spoken === "string" ? data.spoken.trim() : "";
+      const text = data && typeof data.text === "string" ? data.text.trim() : spoken;
+      const head = spoken ? spoken.split(/[.!?]/)[0].trim() + "." : "Brief";
+      openSheet("Brief", briefNode(head, text || "Nothing scheduled."));
       setOrb("idle");
-      scheduleReplyFade();
+    } catch (e) {
+      openSheet("Brief", briefNode("Unavailable", e.message || "Could not load briefing."));
+      setOrb("idle");
     }
+  }
+
+  function briefNode(headline, body) {
+    const wrap = document.createElement("div");
+    const h = document.createElement("div");
+    h.className = "headline";
+    h.textContent = headline;
+    const b = document.createElement("div");
+    b.className = "body-text";
+    b.textContent = body;
+    wrap.append(h, b);
+    return wrap;
   }
 
   async function sendChat(message) {
@@ -288,9 +377,8 @@
       });
       const reply = (data && typeof data.reply === "string" && data.reply.trim())
         ? data.reply.trim()
-        : "I only know what you’ve told me.";
+        : "I only know what you've told me.";
       showReply(reply);
-      scheduleReplyFade();
       speak(reply);
     } catch (e) {
       showReply(e.message || "Something went wrong.");
@@ -301,15 +389,15 @@
     }
   }
 
-  function openPanel(title, nodeOrText) {
-    $("panelTitle").textContent = title;
-    const body = $("panelBody");
+  function openSheet(title, node) {
+    $("sheetTitle").textContent = title;
+    const body = $("sheetBody");
     body.replaceChildren();
-    if (typeof nodeOrText === "string") body.textContent = nodeOrText;
-    else if (nodeOrText) body.append(nodeOrText);
-    $("panel").hidden = false;
+    if (typeof node === "string") body.textContent = node;
+    else if (node) body.append(node);
+    $("sheet").hidden = false;
   }
-  function closePanel() { $("panel").hidden = true; }
+  function closeSheet() { $("sheet").hidden = true; }
 
   function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -320,15 +408,64 @@
 
   function showSettings() {
     const wrap = el("div");
+    wrap.append(el("label", "", "Voice"));
+    const voiceSelect = document.createElement("select");
+    const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+    const eng = voices.filter((v) => /^en/i.test(v.lang));
+    const list = eng.length ? eng : voices;
+    const opt0 = document.createElement("option");
+    opt0.value = "";
+    opt0.textContent = "Auto (best available)";
+    voiceSelect.append(opt0);
+    list.forEach((v) => {
+      const o = document.createElement("option");
+      o.value = v.voiceURI;
+      o.textContent = v.name + " · " + v.lang;
+      if (v.voiceURI === state.voiceURI) o.selected = true;
+      voiceSelect.append(o);
+    });
+    wrap.append(voiceSelect);
+
+    const previewRow = el("div", "row");
+    const previewBtn = el("button", "btn", "Preview");
+    previewBtn.type = "button";
+    previewBtn.onclick = () => {
+      state.voiceURI = voiceSelect.value;
+      if (state.voiceURI) localStorage.setItem(VOICE_KEY, state.voiceURI);
+      else localStorage.removeItem(VOICE_KEY);
+      const wasMuted = state.mute;
+      state.mute = false;
+      speak("Good evening. Noted. Two thousand naira, today.");
+      state.mute = wasMuted;
+    };
+    previewRow.append(previewBtn);
+    wrap.append(previewRow);
+
+    const sirRow = el("div", "toggle-row");
+    sirRow.append(el("span", "label", "Address as sir"));
+    const sirToggle = el("button", "toggle" + (state.sir ? " on" : ""));
+    sirToggle.type = "button";
+    sirToggle.setAttribute("aria-pressed", state.sir ? "true" : "false");
+    sirToggle.onclick = () => {
+      state.sir = !state.sir;
+      localStorage.setItem(SIR_KEY, state.sir ? "1" : "0");
+      sirToggle.classList.toggle("on", state.sir);
+      sirToggle.setAttribute("aria-pressed", state.sir ? "true" : "false");
+    };
+    sirRow.append(sirToggle);
+    wrap.append(sirRow);
+
     wrap.append(el("label", "", "API base URL"));
     const base = document.createElement("input");
     base.value = localStorage.getItem(API_KEY) || "";
     base.placeholder = "https://jarvis-api-0zb8.onrender.com";
     wrap.append(base);
+
     wrap.append(el("label", "", "X-Jarvis-Token"));
     const tok = document.createElement("input");
     tok.type = "password";
     wrap.append(tok);
+
     const row = el("div", "row");
     const save = el("button", "btn primary", "Save");
     save.type = "button";
@@ -338,24 +475,30 @@
         if (!tok.value.trim()) throw new Error("Token required");
         localStorage.setItem(API_KEY, u.href.replace(/\/+$/, ""));
         localStorage.setItem(TOKEN_KEY, tok.value.trim());
-        openPanel("Settings", "Saved on this device.");
+        state.voiceURI = voiceSelect.value;
+        if (state.voiceURI) localStorage.setItem(VOICE_KEY, state.voiceURI);
+        else localStorage.removeItem(VOICE_KEY);
+        openSheet("Settings", el("div", "body-text", "Saved on this device."));
       } catch (e) {
-        openPanel("Settings", e.message || "Invalid.");
+        openSheet("Settings", el("div", "body-text", e.message || "Invalid."));
       }
     };
     row.append(save);
     wrap.append(row);
-    openPanel("Settings", wrap);
+    openSheet("Settings", wrap);
   }
 
   document.addEventListener("DOMContentLoaded", () => {
     recognition = setupMic();
-    $("panelClose").onclick = closePanel;
-    $("btnBrief").onclick = () => {
-      primeSpeech();
-      loadMorningBriefing();
+    updateClock();
+    setInterval(updateClock, 15000);
+
+    $("sheetClose").onclick = closeSheet;
+    $("btnBrief").onclick = () => { primeSpeech(); loadBrief(); };
+    $("btnSettings").onclick = () => {
+      if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = showSettings;
+      showSettings();
     };
-    $("btnSettings").onclick = showSettings;
     $("btnMute").onclick = () => {
       state.mute = !state.mute;
       localStorage.setItem(MUTE_KEY, state.mute ? "1" : "0");
@@ -367,6 +510,7 @@
       $("btnMute").textContent = "Unmute";
       $("btnMute").setAttribute("aria-pressed", "true");
     }
+
     $("btnMic").onclick = () => {
       primeSpeech();
       if (!recognition) {
@@ -381,6 +525,7 @@
         showReply("Could not start mic. Type instead.");
       }
     };
+
     $("commandForm").onsubmit = (e) => {
       e.preventDefault();
       primeSpeech();
@@ -389,15 +534,30 @@
       $("cmdInput").value = "";
       sendChat(text);
     };
+
     $("cmdInput").addEventListener("focus", () => {
       if (!state.recognizing && !state.busy) setOrb("listening");
     });
     $("cmdInput").addEventListener("blur", () => {
       if (state.mode === "listening" && !state.recognizing) setOrb("idle");
     });
+
     document.body.addEventListener("touchstart", primeSpeech, { once: true, passive: true });
     document.body.addEventListener("click", primeSpeech, { once: true });
+
     startOrbLoop();
     setOrb("idle");
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    const g = $("greeting");
+    g.textContent = timeGreeting();
+    g.hidden = false;
+
+    if (window.speechSynthesis) {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => {};
+    }
   });
 })();
