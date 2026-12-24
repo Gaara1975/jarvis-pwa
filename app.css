@@ -10,7 +10,7 @@
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
 }
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; scrollbar-width: none; }\n*::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html, body {
   width: 100%; height: 100%;
   background: var(--bg); color: var(--fg);
@@ -83,12 +83,7 @@ html, body {
 
 .reply {
   margin-top: 18px;
-  width: min(92vw, 900px);
-  max-width: min(92vw, 900px);
-  max-height: 24vh;
-  overflow-y: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  max-width: min(92vw, 360px);
   padding: 14px 16px;
   border-radius: 14px;
   border: 1px solid rgba(61,255,154,.22);
@@ -101,6 +96,11 @@ html, body {
   text-align: center;
   animation: rise .25s ease;
   white-space: pre-wrap;
+  transition: opacity 0.35s ease;
+}
+.reply.fade-out {
+  opacity: 0;
+  transition: opacity 1.2s ease;
 }
 
 .panel {
@@ -182,7 +182,5 @@ html, body {
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .panel-inner, .reply { animation: none; }
+  .reply.fade-out { transition: none; }
 }
-
-.reply::-webkit-scrollbar { display: none; width: 0; height: 0; }
-
