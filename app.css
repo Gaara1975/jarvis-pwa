@@ -132,9 +132,16 @@ html, body {
 }
 .bar-btn:active, .bar-btn[aria-pressed="true"] { color: var(--fg); }
 
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  background: rgba(0,0,0,.55);
+  -webkit-tap-highlight-color: transparent;
+}
 .sheet {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  max-height: 78vh; background: var(--surface);
+  max-height: min(78vh, calc(100% - 60px - env(safe-area-inset-top, 0px))); background: var(--surface);
   border-top: 1px solid var(--hair); border-radius: 16px 16px 0 0;
   padding-bottom: var(--safe-b);
   display: flex; flex-direction: column;
@@ -151,8 +158,11 @@ html, body {
   text-transform: uppercase; color: var(--muted);
 }
 .sheet-close {
-  width: 36px; height: 36px; border: none; font-size: 22px;
+  width: 44px; height: 44px; border: none; font-size: 24px;
   color: var(--muted); background: transparent;
+  display: grid; place-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 .sheet-body {
   padding: 20px 22px 28px; overflow-y: auto;
