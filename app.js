@@ -6,6 +6,7 @@
   const MUTE_KEY = "jarvis.mute";
   const VOICE_KEY = "jarvis.voiceURI";
   const SIR_KEY = "jarvis.sir";
+  const GLANCE_KEY = "jarvis.glance";
 
   const state = {
     mute: localStorage.getItem(MUTE_KEY) === "1",
@@ -15,7 +16,9 @@
     busy: false,
     replyFadeTimer: 0,
     sir: localStorage.getItem(SIR_KEY) !== "0",
-    voiceURI: localStorage.getItem(VOICE_KEY) || ""
+    voiceURI: localStorage.getItem(VOICE_KEY) || "",
+    glance: localStorage.getItem(GLANCE_KEY) === "1",
+    glanceTimer: 0
   };
 
   const orb = {
@@ -464,6 +467,55 @@
     });
   }
 
+  function hideGlance() {
+    const el = $("glance");
+    if (!el) return;
+    if (state.glanceTimer) clearTimeout(state.glanceTimer);
+    el.classList.add("fade-out");
+    setTimeout(() => {
+      el.hidden = true;
+      el.classList.remove("fade-out");
+      el.textContent = "";
+    }, 850);
+  }
+
+  function showGlance(lines) {
+    const el = $("glance");
+    if (!el || !lines || !lines.length) return;
+    if (state.glanceTimer) clearTimeout(state.glanceTimer);
+    el.classList.remove("fade-out");
+    el.replaceChildren();
+    lines.forEach((t) => {
+      const s = document.createElement("span");
+      s.className = "g-line";
+      s.textContent = t;
+      el.append(s);
+    });
+    el.hidden = false;
+    state.glanceTimer = setTimeout(hideGlance, 6000);
+  }
+
+  async function loadGlance() {
+    if (!state.glance) return;
+    if (!localStorage.getItem(API_KEY) || !localStorage.getItem(TOKEN_KEY)) return;
+    try {
+      const data = await request("/jarvis/glance");
+      const lines = [];
+      const next = data && data.next_task;
+      if (next && typeof next.title === "string" && next.title.trim()) {
+        lines.push("Next: " + next.title.trim());
+      }
+      const spent = data && data.spent_today_ngn;
+      if (typeof spent === "number" && isFinite(spent) && spent > 0) {
+        const amt = spent % 1 ? spent.toFixed(2) : String(Math.round(spent));
+        lines.push("Spent today ₦" + Number(amt).toLocaleString("en-NG"));
+      }
+      if (lines.length) showGlance(lines);
+    } catch (_) {
+      /* optional — stay quiet */
+    }
+  }
+
   function el(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -519,6 +571,22 @@
     };
     sirRow.append(sirToggle);
     wrap.append(sirRow);
+
+    const glanceRow = el("div", "toggle-row");
+    glanceRow.append(el("span", "label", "Glance (read-only)"));
+    const glanceToggle = el("button", "toggle" + (state.glance ? " on" : ""));
+    glanceToggle.type = "button";
+    glanceToggle.setAttribute("aria-pressed", state.glance ? "true" : "false");
+    glanceToggle.onclick = () => {
+      state.glance = !state.glance;
+      localStorage.setItem(GLANCE_KEY, state.glance ? "1" : "0");
+      glanceToggle.classList.toggle("on", state.glance);
+      glanceToggle.setAttribute("aria-pressed", state.glance ? "true" : "false");
+      if (state.glance) loadGlance();
+      else hideGlance();
+    };
+    glanceRow.append(glanceToggle);
+    wrap.append(glanceRow);
 
     wrap.append(el("label", "", "API base URL"));
     const base = document.createElement("input");
@@ -610,8 +678,11 @@
     document.body.addEventListener("touchstart", primeSpeech, { once: true, passive: true });
     document.body.addEventListener("click", primeSpeech, { once: true });
 
+    const glanceEl = $("glance");
+    if (glanceEl) glanceEl.addEventListener("click", hideGlance);
     startOrbLoop();
     setOrb("idle");
+    if (state.glance) setTimeout(loadGlance, 800);
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
