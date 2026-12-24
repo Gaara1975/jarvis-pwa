@@ -102,6 +102,28 @@ html, body {
 }
 .reply.fade-out { opacity: 0; }
 
+.glance {
+  margin-top: 14px;
+  max-width: min(88vw, 320px);
+  padding: 10px 14px;
+  border: 1px solid var(--hair);
+  background: rgba(11,11,11,.92);
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: .04em;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.45;
+  opacity: 0;
+  animation: fadeIn .35s ease forwards;
+  transition: opacity .8s ease;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.glance.fade-out { opacity: 0; }
+.glance .g-line { display: block; }
+.glance .g-line + .g-line { margin-top: 4px; }
+
 .command {
   position: fixed;
   left: calc(16px + var(--safe-l)); right: calc(16px + var(--safe-r));
@@ -243,6 +265,6 @@ html, body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .greeting, .reply, .sheet { animation: none; opacity: 1; }
-  .reply.fade-out { transition: none; }
+  .greeting, .reply, .sheet, .glance { animation: none; opacity: 1; }
+  .reply.fade-out, .glance.fade-out { transition: none; }
 }
