@@ -354,7 +354,7 @@
     }
   }
 
-  function briefNode(headline, body) {
+  function briefNode(headline, body, opts) {
     const wrap = document.createElement("div");
     const h = document.createElement("div");
     h.className = "headline";
@@ -363,6 +363,15 @@
     b.className = "body-text";
     b.textContent = body;
     wrap.append(h, b);
+    if (opts && opts.tapToHear && body) {
+      const btn = el("button", "tap-to-hear", "Tap to hear");
+      btn.type = "button";
+      btn.onclick = () => {
+        primeSpeech();
+        speak(body);
+      };
+      wrap.append(btn);
+    }
     return wrap;
   }
 
@@ -376,13 +385,17 @@
     try {
       const data = await request("/jarvis/chat", {
         method: "POST",
-        body: { message: text }
+        body: {
+          message: text,
+          address: state.sir ? "sir" : "none"
+        }
       });
       const reply = (data && typeof data.reply === "string" && data.reply.trim())
         ? data.reply.trim()
         : "I only know what you've told me.";
       showReply(reply);
       speak(reply);
+      if (data && data.saved && state.glance) scheduleGlanceRefresh();
     } catch (e) {
       showReply(e.message || "Something went wrong.");
       setOrb("idle");
@@ -495,25 +508,99 @@
     state.glanceTimer = setTimeout(hideGlance, 6000);
   }
 
+  let lastGlanceAt = 0;
+  function scheduleGlanceRefresh() {
+    const now = Date.now();
+    if (now - lastGlanceAt < 60000) return;
+    setTimeout(() => { loadGlance(); }, 400);
+  }
+
+  function truncateTitle(t, max) {
+    t = String(t || "").trim();
+    if (t.length <= max) return t;
+    return t.slice(0, max - 1).trim() + "…";
+  }
+
   async function loadGlance() {
     if (!state.glance) return;
     if (!localStorage.getItem(API_KEY) || !localStorage.getItem(TOKEN_KEY)) return;
+    const now = Date.now();
+    if (now - lastGlanceAt < 60000 && lastGlanceAt > 0) return;
     try {
       const data = await request("/jarvis/glance");
+      lastGlanceAt = Date.now();
       const lines = [];
-      const next = data && data.next_task;
+      const next = data && (data.next || data.next_task);
       if (next && typeof next.title === "string" && next.title.trim()) {
-        lines.push("Next: " + next.title.trim());
+        lines.push("Next: " + truncateTitle(next.title, 42));
       }
       const spent = data && data.spent_today_ngn;
-      if (typeof spent === "number" && isFinite(spent) && spent > 0) {
+      if (spent != null && typeof spent === "number" && isFinite(spent) && spent > 0) {
         const amt = spent % 1 ? spent.toFixed(2) : String(Math.round(spent));
         lines.push("Spent today ₦" + Number(amt).toLocaleString("en-NG"));
       }
       if (lines.length) showGlance(lines);
-    } catch (_) {
-      /* optional — stay quiet */
+      else hideGlance();
+    } catch (_) {}
+  }
+
+  function urlBase64ToUint8Array(value) {
+    const padding = "=".repeat((4 - value.length % 4) % 4);
+    const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = atob(base64);
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  async function enableNotifications() {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      throw new Error("Push not supported in this browser.");
     }
+    if (!window.matchMedia("(display-mode: standalone)").matches &&
+        !window.navigator.standalone) {
+      throw new Error("Add Jarvis to your Home Screen first, then enable notifications.");
+    }
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") throw new Error("Permission denied.");
+    const reg = await navigator.serviceWorker.ready;
+    let config;
+    try {
+      config = await request("/jarvis/push/config");
+    } catch (e) {
+      throw new Error("Push is not available on the server yet.");
+    }
+    const key = config && (config.publicKey || config.vapidPublicKey);
+    if (!key) throw new Error("No VAPID public key from server.");
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(key)
+      });
+    }
+    await request("/jarvis/push/subscribe", {
+      method: "POST",
+      body: { subscription: sub.toJSON() }
+    });
+    localStorage.setItem("jarvis.push", "1");
+    return true;
+  }
+
+  async function disableNotifications() {
+    if (!("serviceWorker" in navigator)) return;
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      try {
+        await request("/jarvis/push/unsubscribe", {
+          method: "POST",
+          body: { endpoint: sub.endpoint }
+        });
+      } catch (_) {}
+      try { await sub.unsubscribe(); } catch (_) {}
+    }
+    localStorage.setItem("jarvis.push", "0");
   }
 
   function el(tag, cls, text) {
@@ -543,23 +630,6 @@
     });
     wrap.append(voiceSelect);
 
-    const glanceRow = el("div", "toggle-row");
-    glanceRow.append(el("span", "label", "Glance (read-only)"));
-    const glanceToggle = el("button", "toggle" + (state.glance ? " on" : ""));
-    glanceToggle.type = "button";
-    glanceToggle.setAttribute("aria-pressed", state.glance ? "true" : "false");
-    glanceToggle.onclick = () => {
-      state.glance = !state.glance;
-      localStorage.setItem(GLANCE_KEY, state.glance ? "1" : "0");
-      glanceToggle.classList.toggle("on", state.glance);
-      glanceToggle.setAttribute("aria-pressed", state.glance ? "true" : "false");
-      if (state.glance) loadGlance();
-      else hideGlance();
-    };
-    glanceRow.append(glanceToggle);
-    wrap.append(glanceRow);
-
-
     const previewRow = el("div", "row");
     const previewBtn = el("button", "btn", "Preview");
     previewBtn.type = "button";
@@ -575,6 +645,48 @@
     previewRow.append(previewBtn);
     wrap.append(previewRow);
 
+    const glanceRow = el("div", "toggle-row");
+    glanceRow.append(el("span", "label", "Glance (read-only)"));
+    const glanceToggle = el("button", "toggle" + (state.glance ? " on" : ""));
+    glanceToggle.type = "button";
+    glanceToggle.setAttribute("aria-pressed", state.glance ? "true" : "false");
+    glanceToggle.onclick = () => {
+      state.glance = !state.glance;
+      localStorage.setItem(GLANCE_KEY, state.glance ? "1" : "0");
+      glanceToggle.classList.toggle("on", state.glance);
+      glanceToggle.setAttribute("aria-pressed", state.glance ? "true" : "false");
+      if (state.glance) { lastGlanceAt = 0; loadGlance(); }
+      else hideGlance();
+    };
+    glanceRow.append(glanceToggle);
+    wrap.append(glanceRow);
+
+    const pushRow = el("div", "toggle-row");
+    pushRow.append(el("span", "label", "Notifications"));
+    const pushOn = localStorage.getItem("jarvis.push") === "1";
+    const pushToggle = el("button", "toggle" + (pushOn ? " on" : ""));
+    pushToggle.type = "button";
+    pushToggle.setAttribute("aria-pressed", pushOn ? "true" : "false");
+    pushToggle.onclick = async () => {
+      try {
+        if (localStorage.getItem("jarvis.push") === "1") {
+          await disableNotifications();
+          pushToggle.classList.remove("on");
+          pushToggle.setAttribute("aria-pressed", "false");
+          openSheet("Settings", el("div", "body-text", "Notifications off."));
+        } else {
+          await enableNotifications();
+          pushToggle.classList.add("on");
+          pushToggle.setAttribute("aria-pressed", "true");
+          openSheet("Settings", el("div", "body-text", "Notifications on."));
+        }
+      } catch (e) {
+        openSheet("Settings", el("div", "body-text", e.message || "Could not change notifications."));
+      }
+    };
+    pushRow.append(pushToggle);
+    wrap.append(pushRow);
+
     const sirRow = el("div", "toggle-row");
     sirRow.append(el("span", "label", "Address as sir"));
     const sirToggle = el("button", "toggle" + (state.sir ? " on" : ""));
@@ -585,6 +697,8 @@
       localStorage.setItem(SIR_KEY, state.sir ? "1" : "0");
       sirToggle.classList.toggle("on", state.sir);
       sirToggle.setAttribute("aria-pressed", state.sir ? "true" : "false");
+      const g = $("greeting");
+      if (g && !g.hidden) g.textContent = timeGreeting();
     };
     sirRow.append(sirToggle);
     wrap.append(sirRow);
@@ -684,6 +798,24 @@
     startOrbLoop();
     setOrb("idle");
     if (state.glance) setTimeout(loadGlance, 800);
+    try {
+      const q = new URLSearchParams(location.search);
+      if (q.get("brief") === "1" || q.get("open") === "brief") {
+        setTimeout(() => {
+          loadBrief().then(() => {
+            const body = $("sheetBody");
+            if (body && body.querySelector(".body-text")) {
+              const text = body.querySelector(".body-text").textContent;
+              const head = body.querySelector(".headline")
+                ? body.querySelector(".headline").textContent
+                : "Brief";
+              body.replaceChildren();
+              body.append(briefNode(head, text, { tapToHear: true }));
+            }
+          });
+        }, 300);
+      }
+    } catch (_) {}
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
