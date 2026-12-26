@@ -543,6 +543,23 @@
     });
     wrap.append(voiceSelect);
 
+    const glanceRow = el("div", "toggle-row");
+    glanceRow.append(el("span", "label", "Glance (read-only)"));
+    const glanceToggle = el("button", "toggle" + (state.glance ? " on" : ""));
+    glanceToggle.type = "button";
+    glanceToggle.setAttribute("aria-pressed", state.glance ? "true" : "false");
+    glanceToggle.onclick = () => {
+      state.glance = !state.glance;
+      localStorage.setItem(GLANCE_KEY, state.glance ? "1" : "0");
+      glanceToggle.classList.toggle("on", state.glance);
+      glanceToggle.setAttribute("aria-pressed", state.glance ? "true" : "false");
+      if (state.glance) loadGlance();
+      else hideGlance();
+    };
+    glanceRow.append(glanceToggle);
+    wrap.append(glanceRow);
+
+
     const previewRow = el("div", "row");
     const previewBtn = el("button", "btn", "Preview");
     previewBtn.type = "button";
@@ -571,22 +588,6 @@
     };
     sirRow.append(sirToggle);
     wrap.append(sirRow);
-
-    const glanceRow = el("div", "toggle-row");
-    glanceRow.append(el("span", "label", "Glance (read-only)"));
-    const glanceToggle = el("button", "toggle" + (state.glance ? " on" : ""));
-    glanceToggle.type = "button";
-    glanceToggle.setAttribute("aria-pressed", state.glance ? "true" : "false");
-    glanceToggle.onclick = () => {
-      state.glance = !state.glance;
-      localStorage.setItem(GLANCE_KEY, state.glance ? "1" : "0");
-      glanceToggle.classList.toggle("on", state.glance);
-      glanceToggle.setAttribute("aria-pressed", state.glance ? "true" : "false");
-      if (state.glance) loadGlance();
-      else hideGlance();
-    };
-    glanceRow.append(glanceToggle);
-    wrap.append(glanceRow);
 
     wrap.append(el("label", "", "API base URL"));
     const base = document.createElement("input");
