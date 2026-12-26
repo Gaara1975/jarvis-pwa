@@ -342,7 +342,7 @@
     }
     setOrb("thinking");
     try {
-      const data = await request("/jarvis");
+      const data = await request("/jarvis?address=" + encodeURIComponent(state.sir ? "sir" : "none"));
       const spoken = data && typeof data.spoken === "string" ? data.spoken.trim() : "";
       const text = data && typeof data.text === "string" ? data.text.trim() : spoken;
       const head = spoken ? spoken.split(/[.!?]/)[0].trim() + "." : "Brief";
