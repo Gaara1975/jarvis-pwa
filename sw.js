@@ -1,9 +1,9 @@
-const CACHE = 'jarvis-m6-20261226b';
+const CACHE = 'jarvis-const-20261227a';
 const ASSETS = [
   "./",
   "./index.html",
-  "./app.css?v=20261226m6b",
-  "./app.js?v=20261226m6b",
+  "./app.css?v=20261227const1",
+  "./app.js?v=20261227const1",
   "./manifest.json",
   "./apple-touch-icon.png",
   "./icon-192.png"
