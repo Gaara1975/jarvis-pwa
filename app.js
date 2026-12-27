@@ -60,6 +60,51 @@
     if (orb.reduce) drawOrb(performance.now(), true);
   }
 
+  const constellation = (() => {
+    const nodes = [];
+    const labels = [
+      { text: "Tasks", angle: -0.9, dist: 0.42 },
+      { text: "Plans", angle: -0.2, dist: 0.46 },
+      { text: "Ideas", angle: 0.35, dist: 0.44 },
+      { text: "Projects", angle: 1.1, dist: 0.40 },
+      { text: "Decisions", angle: 2.2, dist: 0.38 },
+      { text: "Memory", angle: 3.4, dist: 0.43 },
+      { text: "Routines", angle: 4.2, dist: 0.41 }
+    ];
+    let seed = 42;
+    function rnd() {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    }
+    for (let c = 0; c < labels.length; c++) {
+      const base = labels[c].angle;
+      const d0 = labels[c].dist;
+      const count = 18 + (c % 3) * 6;
+      for (let i = 0; i < count; i++) {
+        const a = base + (rnd() - 0.5) * 0.55;
+        const d = d0 * (0.55 + rnd() * 0.55);
+        nodes.push({
+          a, d,
+          r: 0.6 + rnd() * 1.8,
+          phase: rnd() * Math.PI * 2,
+          speed: 0.15 + rnd() * 0.35,
+          bright: 0.25 + rnd() * 0.55
+        });
+      }
+    }
+    for (let i = 0; i < 80; i++) {
+      nodes.push({
+        a: rnd() * Math.PI * 2,
+        d: 0.12 + rnd() * 0.48,
+        r: 0.4 + rnd() * 1.2,
+        phase: rnd() * Math.PI * 2,
+        speed: 0.08 + rnd() * 0.2,
+        bright: 0.12 + rnd() * 0.3
+      });
+    }
+    return { nodes, labels };
+  })();
+
   function drawOrb(ts, force) {
     if (!orb.visible && !force) return;
     if (!force && ts - orb.lastFrame < 33) {
@@ -71,59 +116,82 @@
     if (!c) return;
     const ctx = c.getContext("2d");
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const size = Math.max(c.clientWidth || 0, c.clientHeight || 0, 160) || 240;
-    if (c.width !== size * dpr) {
-      c.width = size * dpr;
-      c.height = size * dpr;
+    const size = Math.max(
+      Math.min(window.innerWidth, window.innerHeight * 0.85) * 0.92,
+      280
+    );
+    if (c.width !== Math.floor(size * dpr)) {
+      c.width = Math.floor(size * dpr);
+      c.height = Math.floor(size * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     const w = size, cx = w / 2, cy = w / 2;
     const t = ts * 0.001;
     ctx.clearRect(0, 0, w, w);
-    const breath = 1 + Math.sin(t * (2 * Math.PI / 3.5)) * 0.04 * orb.intensity;
-    const listenTight = state.mode === "listening" ? 0.92 : 1;
 
-    const haze = ctx.createRadialGradient(cx, cy, w * 0.06, cx, cy, w * 0.48);
-    haze.addColorStop(0, "rgba(244,243,239," + (0.14 * orb.intensity) + ")");
-    haze.addColorStop(0.5, "rgba(244,243,239," + (0.04 * orb.intensity) + ")");
-    haze.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = haze;
+    const voidG = ctx.createRadialGradient(cx, cy, w * 0.02, cx, cy, w * 0.22);
+    voidG.addColorStop(0, "rgba(0,0,0,1)");
+    voidG.addColorStop(0.6, "rgba(8,8,12,0.4)");
+    voidG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = voidG;
     ctx.beginPath();
-    ctx.arc(cx, cy, w * 0.48, 0, Math.PI * 2);
+    ctx.arc(cx, cy, w * 0.22, 0, Math.PI * 2);
     ctx.fill();
 
-    const rings = [
-      { r: 0.38, a: 0.55, gap: 0.22, spin: 0.35 },
-      { r: 0.28, a: 0.35, gap: 0.18, spin: -0.22 },
-      { r: 0.18, a: 0.28, gap: 0.14, spin: 0.15 }
-    ];
-    rings.forEach((ring, i) => {
-      const radius = w * ring.r * breath * listenTight;
-      let start = orb.reduce ? -Math.PI * 0.15 : t * ring.spin - Math.PI * 0.15;
-      if (state.mode === "thinking" && i === 0) start = t * 1.8;
-      const end = start + Math.PI * 2 * (1 - ring.gap);
+    for (let i = 1; i <= 5; i++) {
+      const rr = w * (0.12 + i * 0.075);
+      const alpha = 0.04 + (i === 3 ? 0.03 : 0) * orb.intensity;
       ctx.beginPath();
-      ctx.strokeStyle = "rgba(244,243,239," + (ring.a * orb.intensity) + ")";
-      ctx.lineWidth = 1 + (2 - i) * 0.4;
-      ctx.lineCap = "round";
-      ctx.arc(cx, cy, radius, start, end);
-      ctx.stroke();
-    });
-
-    if (state.mode === "speaking") {
-      const amp = 0.5 + Math.sin(t * 10) * 0.5;
-      ctx.beginPath();
-      ctx.strokeStyle = "rgba(244,243,239," + (0.18 * amp) + ")";
+      ctx.strokeStyle = "rgba(200,210,230," + alpha + ")";
       ctx.lineWidth = 1;
-      ctx.arc(cx, cy, w * 0.42 * breath * (1 + amp * 0.04), 0, Math.PI * 2);
+      ctx.arc(cx, cy, rr * (1 + Math.sin(t * 0.2 + i) * 0.004), 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    const coreR = w * 0.028 * breath;
+    const pulse =
+      state.mode === "listening" ? 1.15 :
+      state.mode === "thinking" ? 1.25 + Math.sin(t * 4) * 0.08 :
+      state.mode === "speaking" ? 1.2 + Math.sin(t * 8) * 0.1 :
+      1;
+
+    constellation.nodes.forEach((n) => {
+      const spin = t * n.speed * 0.08 * (state.mode === "thinking" ? 1.8 : 1);
+      const a = n.a + spin;
+      const d = n.d * pulse;
+      const x = cx + Math.cos(a) * d * w * 0.5;
+      const y = cy + Math.sin(a) * d * w * 0.5;
+      const twinkle = 0.7 + 0.3 * Math.sin(t * 2 + n.phase);
+      const alpha = n.bright * twinkle * (0.55 + 0.45 * orb.intensity);
+      const r = n.r * (0.9 + 0.1 * twinkle) * (size / 320);
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(220,230,255," + alpha + ")";
+      ctx.shadowColor = "rgba(180,200,255,0.5)";
+      ctx.shadowBlur = 4 * orb.intensity;
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.shadowBlur = 0;
+
+    if (!orb.reduce) {
+      ctx.font = "500 " + Math.max(9, size * 0.028) + "px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      constellation.labels.forEach((lab) => {
+        const spin = t * 0.03;
+        const a = lab.angle + spin * 0.15;
+        const d = lab.dist * pulse;
+        const x = cx + Math.cos(a) * d * w * 0.5;
+        const y = cy + Math.sin(a) * d * w * 0.5;
+        ctx.fillStyle = "rgba(160,170,190," + (0.35 + 0.15 * orb.intensity) + ")";
+        ctx.fillText(lab.text, x, y);
+      });
+    }
+
+    const coreR = w * 0.012 * pulse;
     ctx.beginPath();
-    ctx.fillStyle = "rgba(244,243,239," + (0.95 * orb.intensity) + ")";
-    ctx.shadowColor = "rgba(244,243,239,0.5)";
-    ctx.shadowBlur = 12 * orb.intensity;
+    ctx.fillStyle = "rgba(230,235,255," + (0.7 * orb.intensity) + ")";
+    ctx.shadowColor = "rgba(200,210,255,0.6)";
+    ctx.shadowBlur = 16 * orb.intensity;
     ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
